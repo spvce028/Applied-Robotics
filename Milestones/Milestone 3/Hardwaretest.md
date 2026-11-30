@@ -1,0 +1,8 @@
+# M3 Hardware Test — 30 November 2026
+
+- **USB in WSL.** After restarting the Dobot, we had to reattach its USB adapter to WSL. Ubuntu initially assigned `/dev/ttyUSB1`. Reattaching the adapter restored `/dev/ttyUSB0`, which the driver expects.
+- **Pose feedback while teaching.** `/dobot_pose_raw` intermittently stopped publishing data, causing `m2_lab_test measure` to time out. We ran the state publisher on its own and read individual messages to record the pick pose, place pose, and alignment waypoint.
+- **Gripper and service replies.** During the first standalone test, the service reported success while the jaws stayed still. The gripper worked again after a restart. The full workflow still had intermittent timeouts, including one after the jaws visibly opened and the server published `opened`. The main node stopped before commanding the next move. UDPv4 cleared the shared-memory warning, and timeouts still occurred. We logged when the client sent each command, when the server returned, and when the client received the reply. The cause of the intermittent timeouts remains unresolved.
+- **Rotation at the alignment waypoint.** The DOBOT trajectory validator got stuck in a loop when checking a rotation with almost no change in XYZ. A local patch to the WSL driver handles short segments directly. The validator then accepted the target, and the Dobot reached `−5.4°` with XYZ unchanged within measurement precision.
+
+**Result:** The last logged cycle without a workpiece completed through retraction. Both gripper replies arrived in about 0.5 seconds. Repeatability with a workpiece remains to be verified.

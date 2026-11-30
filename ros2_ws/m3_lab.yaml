@@ -1,0 +1,36 @@
+
+depalletizing_main_node:
+  ros__parameters:
+    pick_x: 28.9
+    pick_y: 255.0
+    pick_z: -5.0
+    pick_r: 83.5
+
+    place_x: 238.5
+    place_y: -22.5
+    place_z: 1.0
+    place_r: -5.4
+
+    velocity_ratio: 0.2
+    acceleration_ratio: 0.2
+    movement_timeout: 30.0
+    approach_height: 50.0
+
+    # Optional flat list: [x1, y1, z1, r1, x2, y2, z2, r2, ...].
+    # Units: mm/degrees, base_link. Executed with MOVL after pick, before place.
+    # Empty means no extra transport moves. Configure for the actual cell.
+    transport_waypoints: [148.8, 136.2, 147.8, 83.5, 148.8, 136.2, 147.8, -5.4]
+
+    gripper_service_name: "/dobot_gripper_service"
+    gripper_timeout: 5.0
+    keep_compressor_running: false
+
+    # Conservative defaults - measure the real cell before hardware use
+    workspace_x_min: -320.0
+    workspace_x_max: 320.0
+    workspace_y_min: -320.0
+    workspace_y_max: 320.0
+    workspace_z_min: -100.0
+    workspace_z_max: 300.0
+    workspace_r_min: -360.0
+    workspace_r_max: 360.0
