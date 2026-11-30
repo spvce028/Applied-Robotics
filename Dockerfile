@@ -41,6 +41,10 @@ COPY dependencies.repos /tmp/dependencies.repos
 # Import pinned DOBOT driver
 RUN vcs import src < /tmp/dependencies.repos
 
+# Apply team fixes to the DOBOT driver (see patches/README.md)
+COPY patches/magician_ros2.patch /tmp/magician_ros2.patch
+RUN git -C src/magician_ros2 apply /tmp/magician_ros2.patch
+
 # Install DOBOT Python requirements
 RUN python3 -m pip install --no-cache-dir \
     -r src/magician_ros2/requirements.txt

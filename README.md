@@ -32,6 +32,8 @@ docker build -t ros2_depalletizing:latest .
 
 The image already contains a built workspace, including the pinned
 `magician_ros2` dependency (`dobot_msgs` and the real robot driver).
+Our fixes for the driver are applied from `patches/magician_ros2.patch`; for a
+local workspace apply them manually as described in `patches/README.md`.
 
 ## Run container
 

@@ -1,0 +1,175 @@
+Team fixes for the DOBOT driver jkaniuka/magician_ros2 at commit
+6d322f4cc2d752f6bb59c67b4cdb09317a287721 (see dependencies.repos).
+
+Note: These bug fixes were developed with the help of AI (Claude, Anthropic)
+and reviewed and tested by the team. See patches/README.md for details,
+how to apply the patch and further steps if problems remain.
+
+diff --git a/dobot_driver/dobot_driver/interface.py b/dobot_driver/dobot_driver/interface.py
+index 86e0ec4..4e90c42 100755
+--- a/dobot_driver/dobot_driver/interface.py
++++ b/dobot_driver/dobot_driver/interface.py
+@@ -1,9 +1,22 @@
+ import serial
+ import threading
+ import sys
++import os
++import time
++import fcntl
++from contextlib import contextmanager
+ 
+ from dobot_driver.message import Message
+ 
++# Several driver processes (gripper, motion, homing, state publisher, ...) open the
++# same serial port. A threading.Lock only protects one process, so every exchange
++# additionally takes an exclusive flock on the port shared by all processes.
++# Replies are read with a deadline instead of blocking forever.
++REPLY_TIMEOUT = float(os.environ.get('DOBOT_REPLY_TIMEOUT', '1.0'))
++DRAIN_TIMEOUT = float(os.environ.get('DOBOT_DRAIN_TIMEOUT', '0.3'))
++POLL_INTERVAL = 0.02
++
++
+ class Interface:
+     def __init__(self, port):
+         threading.Thread.__init__(self)
+@@ -15,33 +28,82 @@ class Interface:
+                 baudrate=115200,
+                 parity=serial.PARITY_NONE,
+                 stopbits=serial.STOPBITS_ONE,
+-                bytesize=serial.EIGHTBITS
++                bytesize=serial.EIGHTBITS,
++                timeout=POLL_INTERVAL
+             )
+         except:
+             print("[WARN] Dobot Magician is not connected.")
+             sys.exit(1)
+ 
+-
+-    def send(self, message):
+-        self.lock.acquire()
++    @contextmanager
++    def _exclusive(self):
++        # Thread lock for this process, flock for all other processes on the port.
++        with self.lock:
++            fcntl.flock(self.serial.fileno(), fcntl.LOCK_EX)
++            try:
++                yield
++            finally:
++                fcntl.flock(self.serial.fileno(), fcntl.LOCK_UN)
++
++    def _write(self, message):
+         if self.serial.out_waiting != 0:
+             self.serial.reset_output_buffer()
++        # Drop stale bytes, e.g. a late reply to another process' command.
++        self.serial.reset_input_buffer()
+         self.serial.write(message.package())
+         self.serial.flush()
+-        response = Message.read(self.serial)
+-        self.lock.release()
+-        if response is None:
+-            pass
+-        else: 
+-            return response.params
++
++    def _read_exact(self, size, deadline):
++        data = b''
++        while len(data) < size and time.monotonic() < deadline:
++            data += self.serial.read(size - len(data))
++        return data if len(data) == size else None
++
++    def _read_frame(self, deadline):
++        # Synchronise on the 0xAA 0xAA header, then read length, payload and checksum.
++        previous = None
++        while time.monotonic() < deadline:
++            byte = self.serial.read(1)
++            if not byte:
++                continue
++            if previous == 0xAA and byte[0] == 0xAA:
++                length = self._read_exact(1, deadline)
++                if length is None:
++                    return None
++                rest = self._read_exact(length[0] + 1, deadline)
++                if rest is None:
++                    return None
++                return b'\xaa\xaa' + length + rest
++            previous = byte[0]
++        return None
++
++    def _read_reply(self, request_id, timeout):
++        # Return the raw reply frame to request_id, skipping replies to other commands.
++        deadline = time.monotonic() + timeout
++        while time.monotonic() < deadline:
++            frame = self._read_frame(deadline)
++            if frame is not None and len(frame) > 4 and frame[3] == request_id:
++                return frame
++        return None
++
++    def send(self, message):
++        # Read requests may be repeated once; write requests are never sent twice.
++        attempts = 1 if message.rw else 2
++        for _ in range(attempts):
++            with self._exclusive():
++                self._write(message)
++                frame = self._read_reply(message.id, REPLY_TIMEOUT)
++            if frame is not None:
++                response = Message.parse(frame)
++                return None if response is None else response.params
++        return None
+ 
+     def send_only(self, message):
+-        self.lock.acquire()
+-        if self.serial.out_waiting != 0:
+-            self.serial.reset_output_buffer()
+-        self.serial.write(message.package())
+-        self.serial.flush()
+-        self.lock.release()
++        with self._exclusive():
++            self._write(message)
++            # The arm also answers these commands. Consume the reply while still
++            # holding the port so it cannot end up in another process' read.
++            self._read_reply(message.id, DRAIN_TIMEOUT)
+ 
+     def connected(self):
+         return self.serial.is_open
+diff --git a/dobot_kinematics/dobot_kinematics/collision_detection_server.py b/dobot_kinematics/dobot_kinematics/collision_detection_server.py
+index a91caf7..b692946 100644
+--- a/dobot_kinematics/dobot_kinematics/collision_detection_server.py
++++ b/dobot_kinematics/dobot_kinematics/collision_detection_server.py
+@@ -94,16 +94,12 @@ class PyBulletCollisionServer():
+ 
+         x, y, z = [start[0], target[0]], [start[1], target[1]], [start[2], target[2]]
+ 
+-        steps_num = 1
+-        while True:
+-            dist_now = math.dist([x[0], y[0], z[0]], [x[0] + (x[1]-x[0])*(1/steps_num), y[0] + (y[1]-y[0])*(1/steps_num), z[0] + (z[1]-z[0])*(1/steps_num)])
+-            dist_next = math.dist([x[0], y[0], z[0]], [x[0] + (x[1]-x[0])*(1/(steps_num+1)), y[0] + (y[1]-y[0])*(1/(steps_num+1)), z[0] + (z[1]-z[0])*(1/(steps_num+1))])
+-
+-            if dist_now > step_len and dist_next < step_len:
+-                steps_num = steps_num + 3
+-                break
+-            else:
+-                steps_num = steps_num + 1
++        # Closed form of the former search loop (largest n with total/n > step_len,
++        # plus 3). The loop never ended for segments no longer than one step,
++        # e.g. a pure rotation with unchanged XYZ, or when total was an exact
++        # multiple of step_len.
++        total = math.dist([x[0], y[0], z[0]], [x[1], y[1], z[1]])
++        steps_num = max(1, math.ceil(total / step_len) - 1) + 3
+ 
+         for t in range(steps_num-1):
+             t =t / (steps_num-2)
+diff --git a/dobot_state_updater/dobot_state_updater/dobot_state_publ.py b/dobot_state_updater/dobot_state_updater/dobot_state_publ.py
+index 0f1a93b..79d9cc4 100755
+--- a/dobot_state_updater/dobot_state_updater/dobot_state_publ.py
++++ b/dobot_state_updater/dobot_state_updater/dobot_state_publ.py
+@@ -42,7 +42,9 @@ class DobotPublisher(Node):
+             self.gripper_width = 0.0
+ 
+     def ignore_msg(self):
+-        bot.serial.reset_input_buffer()
++        # Interface.send already flushes stale input while holding the port lock.
++        # Flushing here, without the lock, could drop another process' reply.
++        pass
+ 
+     @staticmethod
+     def check_received_msg_type(msg):
