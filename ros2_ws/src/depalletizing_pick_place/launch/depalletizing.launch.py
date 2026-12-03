@@ -31,6 +31,17 @@ def launch_nodes(context):
                 output='screen',
             ),
         ])
+    # TODO: start with the offset, then confirm it by
+    # comparing one real DOBOT pose with RViz. TF values are in metres and radians.
+    nodes.append(Node(
+        package='tf2_ros', executable='static_transform_publisher',
+        name='base_link_static_tf', output='screen',
+        arguments=[
+            '--x', '0', '--y', '0', '--z', '0', '--yaw', '0',
+            '--frame-id', 'magician_base_link', '--child-frame-id', 'base_link',
+        ],
+    ))
+
     # Hardware mode deliberately leaves DOBOT bringup to the operator.
     nodes.append(Node(
         package='depalletizing_pick_place', executable='depalletizing_node',

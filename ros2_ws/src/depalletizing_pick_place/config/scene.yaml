@@ -1,0 +1,67 @@
+# Shared M4 scene: read by the RViz scene, the simulated camera 
+#and the placement logic. Plain YAML, not ROS parameters.
+# Units: mm and degrees in base_link.
+# All numbers are PLACEHOLDERS until the gripper opening, the LEGO parts and
+# the cardboard shredder are measured and the real pose is known.
+#
+# z convention: z is the bottom of each object in base_link.
+# Top surfaces: pallet top = pallet z + height, shredder slot = shredder z + height.
+# Parts have no z: they lie on the pallet, top face = pallet top + part height.
+
+table_z: 0.0          # TODO: measure (gripper tip on the table, read z)
+
+pallet:               
+  x: 211.5
+  y: -21.6
+  z: 0.0              # = table_z
+  length: 128.0
+  width: 128.0
+  height: 10.0
+
+# The face that holds the slot is inclined by slot_tilt against the horizontal.
+# The slot's long side runs horizontally along that face; the DOBOT cannot tilt
+# the tool, so parts are held level, turned to yaw and dropped vertically.
+shredder:             
+  x: 153.3            # x/y/height: centre of the slot
+  y: -146.9
+  z: 0.0              # = table_z
+  yaw: 0.0            # deg, direction of the slot's long side - TODO: measure
+  slot_tilt: 45.0     # deg, inclination of the slot face against the horizontal
+  slot_length: 74.0   # horizontal: longest part + about 5 mm on every side
+  slot_width: 33.0    # along the slope: part width * sqrt(2) + about 5 mm on every side
+  height: 80.0        # height of the slot centre above z
+
+  # Cardboard body (side view): a low front wall, the 45 deg slope with the
+  # slot, then a flat top up to the high back wall. The low side faces the robot.
+  # PLACEHOLDERS until the box is built. Must enclose the slot:
+  # low_height < slot bottom edge, high_height > slot top edge.
+  body_width: 120.0   # along the slot's long side
+  body_depth: 120.0   # across the slot, from the low front wall to the back wall
+  low_height: 50.0    # front wall, where the slope starts
+  high_height: 110.0  # back wall and flat top, where the slope ends
+
+gripper:
+  max_opening: 27.5   # mm, datasheet value - TODO: measure (package 9)
+
+camera:               # above the pallet centre
+  x: 211.5
+  y: -21.6
+  z: 400.0
+  roll: 0.0
+  pitch: 90.0         # looking straight down
+  yaw: 0.0
+  fov_h: 69.0         # deg, set from the delivered camera model
+  fov_v: 42.0
+
+# AprilTag ID -> part dimensions. Tag glued centred on the top
+# Parts are LEGO assemblies
+parts_by_tag:
+  "3": {length: 47.8, width: 15.8, height: 20.9}   # 2x6, two layers
+  "4": {length: 63.8, width: 15.8, height: 20.9}   # 2x8, two layers
+
+# Part instances for the simulation; the simulated camera reports the tag
+# as DetectedPart.id so simulation and reality use the same IDs.
+# x/y must lie on the pallet (within length/2 and width/2 of its centre).
+parts:
+  - {tag: "3", x: 191.5, y: -41.6, yaw: 20.0}
+  - {tag: "4", x: 241.5, y: 8.4, yaw: -35.0}

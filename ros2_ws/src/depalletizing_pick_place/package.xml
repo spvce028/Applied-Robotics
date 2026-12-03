@@ -11,6 +11,7 @@
   <depend>rcl_interfaces</depend>
   <depend>action_msgs</depend>
   <depend>depalletizing_interfaces</depend>
+  <depend>depalletizing_msgs</depend>
   <depend>dobot_msgs</depend>
   <depend>std_srvs</depend>
   <depend>std_msgs</depend>
@@ -18,6 +19,7 @@
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>dobot_description</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
 
   <test_depend>python3-pytest</test_depend>
   <test_depend>python3-yaml</test_depend>
