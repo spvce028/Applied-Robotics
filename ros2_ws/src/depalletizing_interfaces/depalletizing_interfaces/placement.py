@@ -1,0 +1,160 @@
+"""Choose a slot-aligned place angle and the raised route that reaches it.
+
+The robot driver still receives an absolute ``r`` and does not choose a
+shortest path. This module makes that choice before any goal is sent. A long
+part matches the slot in two directions, 180 degrees apart. The direction
+closer to the current gripper angle is used, because that is the smaller J4
+move while J1 stays put. J4 cannot travel more than ±150 degrees.
+
+A pure rotation at fixed XYZ hangs the upstream validator unless its patch is
+applied, so the rotation step also moves one millimetre.
+"""
+
+import math
+
+from .errors import ERROR_DOES_NOT_FIT, ERROR_OUT_OF_WORKSPACE, ERROR_WORKFLOW_ERROR
+from .models import OperationResult, RobotPose
+from .units import normalize_deg
+
+
+J4_LIMIT_DEG = 150.0
+ROTATION_NUDGE_MM = 1.0
+
+
+def _finite(value):
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+    )
+
+
+def _delta(origin, target):
+    return normalize_deg(target - origin)
+
+
+def choose_place_angle(part_yaw, slot_yaw, j4_limit=J4_LIMIT_DEG):
+    """Return the slot alignment that needs the smaller J4 rotation.
+
+    Raises ValueError when that rotation still exceeds ``j4_limit``.
+    """
+    if not _finite(part_yaw) or not _finite(slot_yaw) or not _finite(j4_limit):
+        raise ValueError('Placement angles must be finite numbers.')
+    if j4_limit <= 0.0:
+        raise ValueError('J4 limit must be greater than zero.')
+
+    current = normalize_deg(part_yaw)
+    candidates = (
+        normalize_deg(slot_yaw),
+        normalize_deg(slot_yaw + 180.0),
+    )
+    chosen = min(
+        candidates,
+        key=lambda target: (abs(_delta(current, target)), abs(target), target),
+    )
+    change = _delta(current, chosen)
+    if abs(change) > j4_limit:
+        raise ValueError(
+            f'J4 rotation of {change:.1f} deg exceeds ±{j4_limit:.1f} deg.'
+        )
+    return chosen
+
+
+def part_fits_slot(length, width, slot_length, slot_width):
+    """A part fits when both footprint sides are within the configured slot."""
+    if not all(_finite(value) for value in (length, width, slot_length, slot_width)):
+        raise ValueError('Part and slot sizes must be finite numbers.')
+    if min(length, width, slot_length, slot_width) <= 0.0:
+        raise ValueError('Part and slot sizes must be greater than zero.')
+    return length <= slot_length and width <= slot_width
+
+
+def build_transport_route(
+    pick,
+    place,
+    approach_height,
+    clearance=50.0,
+    nudge_mm=ROTATION_NUDGE_MM,
+):
+    """Lift, travel, rotate with a small move, then lower to the place approach."""
+    if not _finite(approach_height) or approach_height <= 0.0:
+        raise ValueError('Approach height must be finite and greater than zero.')
+    if not _finite(clearance) or clearance <= 0.0:
+        raise ValueError('Transport clearance must be finite and greater than zero.')
+    if not _finite(nudge_mm) or nudge_mm == 0.0:
+        raise ValueError('Rotation nudge must be a non-zero finite distance.')
+
+    safe_z = max(pick.z, place.z) + approach_height + clearance
+    lifted = RobotPose(pick.x, pick.y, safe_z, pick.r, pick.frame_id)
+    arrived = RobotPose(place.x, place.y, safe_z, pick.r, place.frame_id)
+    rotated = RobotPose(
+        place.x + nudge_mm, place.y, safe_z, place.r, place.frame_id,
+    )
+    lowered = RobotPose(
+        place.x,
+        place.y,
+        place.z + approach_height,
+        place.r,
+        place.frame_id,
+    )
+    return (lifted, arrived, rotated, lowered)
+
+
+def plan_placement(
+    part,
+    pick_pose,
+    place_position,
+    slot_yaw,
+    slot_length,
+    slot_width,
+    approach_height,
+    clearance=50.0,
+    j4_limit=J4_LIMIT_DEG,
+):
+    """Return a failure, or the place pose and its transport route.
+
+    A part that does not fit produces no waypoints, so nothing is sent to the
+    robot. The configured slot size is expected to already include clearance.
+    """
+    try:
+        fits = part_fits_slot(
+            part.length, part.width, slot_length, slot_width,
+        )
+    except (AttributeError, ValueError) as error:
+        return (
+            OperationResult(False, str(error), ERROR_WORKFLOW_ERROR),
+            None,
+            (),
+        )
+
+    if not fits:
+        return (
+            OperationResult(
+                False,
+                'Part does not fit the slot.',
+                ERROR_DOES_NOT_FIT,
+            ),
+            None,
+            (),
+        )
+
+    try:
+        place_r = choose_place_angle(part.yaw, slot_yaw, j4_limit)
+    except (AttributeError, ValueError) as error:
+        return (
+            OperationResult(False, str(error), ERROR_OUT_OF_WORKSPACE),
+            None,
+            (),
+        )
+
+    place_pose = RobotPose(
+        place_position.x,
+        place_position.y,
+        place_position.z,
+        place_r,
+        place_position.frame_id,
+    )
+    route = build_transport_route(
+        pick_pose, place_pose, approach_height, clearance,
+    )
+    return OperationResult(True, 'Placement route ready.'), place_pose, route

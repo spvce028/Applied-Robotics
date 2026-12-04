@@ -15,6 +15,7 @@ from std_srvs.srv import Trigger
 
 from depalletizing_interfaces.detection_cycle import DetectionCycle
 from depalletizing_interfaces.models import OperationResult, RobotPose
+from depalletizing_interfaces.placement import plan_placement
 from depalletizing_interfaces.workflow import PickAndPlaceWorkflow
 from depalletizing_interfaces.waypoints import WaypointExecutor
 from depalletizing_pick_place.pick_place import MOVL, PickPlace
@@ -46,6 +47,14 @@ class DepalletizingMainNode(Node):
         self.declare_parameter('acceleration_ratio', rclpy.Parameter.Type.DOUBLE)
         self.declare_parameter('movement_timeout', rclpy.Parameter.Type.DOUBLE)
         self.declare_parameter('approach_height', rclpy.Parameter.Type.DOUBLE)
+
+        # Slot alignment for detected parts. Defaults match config/scene.yaml
+        # until the cardboard slot is measured. slot_yaw is the long side, not
+        # the 45 degree incline of the slot face.
+        self.declare_parameter('slot_yaw', 0.0)
+        self.declare_parameter('slot_length', 74.0)
+        self.declare_parameter('slot_width', 33.0)
+        self.declare_parameter('transport_clearance', 50.0)
 
         # Required gripper parameters
         self.declare_parameter('gripper_service_name', rclpy.Parameter.Type.STRING)
@@ -555,6 +564,22 @@ class DepalletizingMainNode(Node):
         with self._detections_lock:
             self._latest_parts = tuple(message.parts)
 
+    def _plan_detected_part(self, part, pick_pose):
+        """Reject a part that does not fit, or return its place route."""
+        result, place_pose, route = plan_placement(
+            part,
+            pick_pose,
+            self._read_pose('place'),
+            slot_yaw=self.get_parameter('slot_yaw').value,
+            slot_length=self.get_parameter('slot_length').value,
+            slot_width=self.get_parameter('slot_width').value,
+            approach_height=self.get_parameter('approach_height').value,
+            clearance=self.get_parameter('transport_clearance').value,
+        )
+        if not result.success:
+            return result
+        return place_pose, route
+
     def _current_parts(self):
         """Return the most recent detection, or an empty view."""
         with self._detections_lock:
@@ -625,14 +650,15 @@ class DepalletizingMainNode(Node):
                 detections_available = self._latest_parts is not None
 
             if detections_available:
-                # Pick positions come from the camera. The drop pose stays
-                # the one configured slot.
+                # Pick positions come from the camera. Each part gets its own
+                # slot angle and raised route. The drop position stays fixed.
                 workflow_future = DetectionCycle(
                     execute_one=self.workflow.execute_pick_and_place,
                     latest_parts=self._current_parts,
                     place_pose=place_pose,
                     is_cancelled=self._cancel_requested.is_set,
                     transport_waypoints=transport_poses,
+                    plan_part=self._plan_detected_part,
                 ).run()
             else:
                 workflow_future = self.workflow.execute_pick_and_place(

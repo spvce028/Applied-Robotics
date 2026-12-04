@@ -56,13 +56,19 @@ class DetectionCycle:
         place_pose: RobotPose,
         is_cancelled: Callable[[], bool] = lambda: False,
         transport_waypoints: Iterable[RobotPose] = (),
+        plan_part: Callable | None = None,
     ):
-        """Store the single-part workflow and the detection source."""
+        """Store the single-part workflow and the detection source.
+
+        ``plan_part(part, pick_pose)`` may return an OperationResult to reject
+        the part before motion, or ``(place_pose, waypoints)`` for that part.
+        """
         self._execute_one = execute_one
         self._latest_parts = latest_parts
         self._place_pose = place_pose
         self._is_cancelled = is_cancelled
         self._transport_waypoints = tuple(transport_waypoints)
+        self._plan_part = plan_part
 
     def run(self) -> Future:
         """Return a Future resolved when the loop finishes or stops."""
@@ -122,11 +128,28 @@ class DetectionCycle:
                 fail(str(error))
                 return
 
+            place_pose = self._place_pose
+            waypoints = self._transport_waypoints
+            if self._plan_part is not None:
+                try:
+                    planned = self._plan_part(part, pick_pose)
+                except Exception as error:
+                    fail(f'Could not plan placement: {error}')
+                    return
+                if isinstance(planned, OperationResult):
+                    finish(OperationResult(
+                        False,
+                        f'Placed {placed} part(s). {planned.message}',
+                        planned.error_code,
+                    ))
+                    return
+                place_pose, waypoints = planned
+
             try:
                 result = self._execute_one(
                     pick_pose,
-                    self._place_pose,
-                    self._transport_waypoints,
+                    place_pose,
+                    tuple(waypoints),
                 )
                 if isinstance(result, OperationResult):
                     operation_future = Future()

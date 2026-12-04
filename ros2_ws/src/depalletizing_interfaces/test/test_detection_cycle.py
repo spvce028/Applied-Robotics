@@ -4,7 +4,11 @@ from depalletizing_interfaces.detection_cycle import (
     DetectionCycle,
     part_to_pick_pose,
 )
-from depalletizing_interfaces.errors import ERROR_CANCELLED, ERROR_TIMEOUT
+from depalletizing_interfaces.errors import (
+    ERROR_CANCELLED,
+    ERROR_DOES_NOT_FIT,
+    ERROR_TIMEOUT,
+)
 from depalletizing_interfaces.models import OperationResult, RobotPose
 from rclpy.task import Future
 
@@ -177,3 +181,24 @@ def test_the_next_part_waits_for_the_current_future():
     assert workflow.result().success is True
     assert reads == [0, 1]
     assert calls == [RobotPose(1, 0, 0, 0)]
+
+
+def test_a_rejected_part_does_not_start_motion():
+    """A placement rejection stops the loop before the workflow is called."""
+    def execute_one(source, target, waypoints):
+        raise AssertionError('motion must not start')
+
+    def plan_part(part, pick_pose):
+        return OperationResult(False, 'Part does not fit the slot.', ERROR_DOES_NOT_FIT)
+
+    cycle = DetectionCycle(
+        execute_one,
+        lambda: [Part('3', 1, 2, 3, 4)],
+        place_pose(),
+        plan_part=plan_part,
+    )
+    result = cycle.run().result()
+
+    assert result.success is False
+    assert result.error_code == ERROR_DOES_NOT_FIT
+    assert result.message.startswith('Placed 0 part(s).')
