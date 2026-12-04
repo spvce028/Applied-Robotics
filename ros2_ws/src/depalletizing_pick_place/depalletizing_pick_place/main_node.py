@@ -13,6 +13,7 @@ from rclpy.task import Future
 from rclpy.signals import SignalHandlerOptions
 from std_srvs.srv import Trigger
 
+from depalletizing_interfaces.detection_cycle import DetectionCycle
 from depalletizing_interfaces.models import OperationResult, RobotPose
 from depalletizing_interfaces.workflow import PickAndPlaceWorkflow
 from depalletizing_interfaces.waypoints import WaypointExecutor
@@ -225,6 +226,11 @@ class DepalletizingMainNode(Node):
         self._homing_confirmed = False
 
         self._workflow_lock = threading.Lock()
+        self._detections_lock = threading.Lock()
+        # None means no camera message has arrived. An empty tuple is a real
+        # reading with nothing left in view.
+        self._latest_parts = None
+        self._subscribe_to_detections()
 
         # Create an explicit service trigger instead of automatic startup
         self.start_service = self.create_service(
@@ -527,6 +533,34 @@ class DepalletizingMainNode(Node):
         return response
 
     # Helper-Method for shared pose Parameters
+    def _subscribe_to_detections(self):
+        """Listen for parts when the detection message package is installed."""
+        try:
+            from depalletizing_msgs.msg import DetectedPartArray
+        except ImportError:
+            self.get_logger().warning(
+                'depalletizing_msgs is not installed. '
+                '/start_depalletizing keeps using the configured pick pose.'
+            )
+            return
+        self.create_subscription(
+            DetectedPartArray,
+            '/detected_parts',
+            self._on_detected_parts,
+            10,
+        )
+
+    def _on_detected_parts(self, message):
+        """Store the latest complete list of parts in view."""
+        with self._detections_lock:
+            self._latest_parts = tuple(message.parts)
+
+    def _current_parts(self):
+        """Return the most recent detection, or an empty view."""
+        with self._detections_lock:
+            parts = self._latest_parts
+        return () if parts is None else parts
+
     def _read_pose(self, prefix: str) -> RobotPose:
         """Read a configured pick or place pose."""
         return RobotPose(
@@ -584,18 +618,28 @@ class DepalletizingMainNode(Node):
 
         try:
 
-            # Read pick and place positions from ROS 2 parameters.
-            pick_pose = self._read_pose('pick')
             place_pose = self._read_pose('place')
             # Snapshot and validate the whole route before the first movement.
             transport_poses = self._read_transport_waypoints()
+            with self._detections_lock:
+                detections_available = self._latest_parts is not None
 
-            workflow_future = self.workflow.execute_pick_and_place(
-
-                pick_pose,
-                place_pose,
-                transport_waypoints=transport_poses,
-            )
+            if detections_available:
+                # Pick positions come from the camera. The drop pose stays
+                # the one configured slot.
+                workflow_future = DetectionCycle(
+                    execute_one=self.workflow.execute_pick_and_place,
+                    latest_parts=self._current_parts,
+                    place_pose=place_pose,
+                    is_cancelled=self._cancel_requested.is_set,
+                    transport_waypoints=transport_poses,
+                ).run()
+            else:
+                workflow_future = self.workflow.execute_pick_and_place(
+                    self._read_pose('pick'),
+                    place_pose,
+                    transport_waypoints=transport_poses,
+                )
 
             workflow_future.add_done_callback(
                 self._operation_done_callback
