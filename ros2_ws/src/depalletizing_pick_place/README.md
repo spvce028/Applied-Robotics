@@ -3,6 +3,28 @@
 Pick-and-place operations and the asynchronous DOBOT action client for the
 Applied Robotics depalletizing project.
 
+## Source layout
+
+Within the Python directory `depalletizing_pick_place/`:
+
+| Location | Responsibility |
+|---|---|
+| `main_node.py` | ROS services, configuration and workflow coordination |
+| `pick_place.py` | Pick/place operation sequences |
+| `drivers/` | Robot action client and gripper service client |
+| `camera/` | Scene loading, visibility, detection snapshots and simulated camera node |
+| `visualization/` | Camera TF and RViz marker generation/publication |
+| `simulation/` | Fake PTP action server and fake gripper service |
+| `tools/` | M2/M3 interactive lab tools |
+
+The sibling directories `config/`, `launch/` and `test/` retain their existing
+paths. ROS package names, executable names, topics, services and configuration
+paths are unchanged. Python imports use the new subpackage paths, for example
+`depalletizing_pick_place.camera.camera_scene`.
+
+After updating an existing checkout, rebuild and source the workspace before
+using `ros2 run`, so its installed entry points target the reorganized modules.
+
 The main entry point for robot motion is `DobotActionRobot`, an asynchronous
 ROS 2 action client for the `dobot_msgs/action/PointToPoint` action server
 (`/PTP_action` by default).
@@ -47,7 +69,7 @@ the driver; it does not use these constructor defaults as fallback configuration
 | `workspace_limits` | `WorkspaceLimits` | conservative Dobot envelope | Cartesian bounds checked before each goal |
 
 ```python
-from depalletizing_pick_place.robot_driver import (
+from depalletizing_pick_place.drivers.robot_driver import (
     DobotActionRobot,
     WorkspaceLimits,
 )
@@ -191,7 +213,7 @@ import rclpy
 from rclpy.executors import MultiThreadedExecutor
 
 from depalletizing_interfaces.models import RobotPose
-from depalletizing_pick_place.robot_driver import DobotActionRobot
+from depalletizing_pick_place.drivers.robot_driver import DobotActionRobot
 
 rclpy.init()
 node = rclpy.create_node("dobot_example")

@@ -1,4 +1,5 @@
-"""Choose a slot-aligned place angle and the raised route that reaches it.
+"""
+Choose a slot-aligned place angle and the raised route that reaches it.
 
 The robot driver still receives an absolute ``r`` and does not choose a
 shortest path. This module makes that choice before any goal is sent. A long
@@ -34,7 +35,8 @@ def _delta(origin, target):
 
 
 def choose_place_angle(part_yaw, slot_yaw, j4_limit=J4_LIMIT_DEG):
-    """Return the slot alignment that needs the smaller J4 rotation.
+    """
+    Return the slot alignment that needs the smaller J4 rotation.
 
     Raises ValueError when that rotation still exceeds ``j4_limit``.
     """
@@ -61,7 +63,7 @@ def choose_place_angle(part_yaw, slot_yaw, j4_limit=J4_LIMIT_DEG):
 
 
 def part_fits_slot(length, width, slot_length, slot_width):
-    """A part fits when both footprint sides are within the configured slot."""
+    """Check whether both footprint sides fit within the configured slot."""
     if not all(_finite(value) for value in (length, width, slot_length, slot_width)):
         raise ValueError('Part and slot sizes must be finite numbers.')
     if min(length, width, slot_length, slot_width) <= 0.0:
@@ -111,7 +113,8 @@ def plan_placement(
     clearance=50.0,
     j4_limit=J4_LIMIT_DEG,
 ):
-    """Return a failure, or the place pose and its transport route.
+    """
+    Return a failure, or the place pose and its transport route.
 
     A part that does not fit produces no waypoints, so nothing is sent to the
     robot. The configured slot size is expected to already include clearance.

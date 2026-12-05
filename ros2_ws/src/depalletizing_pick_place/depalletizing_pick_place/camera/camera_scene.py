@@ -11,7 +11,7 @@ from pathlib import Path
 import yaml
 
 from depalletizing_interfaces.units import normalize_part_yaw
-from depalletizing_pick_place.camera_geometry import CameraModel, finite_number
+from depalletizing_pick_place.camera.camera_geometry import CameraModel, finite_number
 
 
 @dataclass(frozen=True)

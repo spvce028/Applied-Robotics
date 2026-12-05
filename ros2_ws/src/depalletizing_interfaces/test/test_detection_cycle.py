@@ -25,7 +25,7 @@ class Part:
 
 
 def place_pose():
-    """The single configured drop pose."""
+    """Return the single configured drop pose."""
     return RobotPose(250.0, 40.0, 60.0, 45.0)
 
 

@@ -7,7 +7,7 @@ import pytest
 
 pytest.importorskip('rclpy.node')
 from test_ros_dry_run import ros_dry_run  # noqa: F401
-from depalletizing_pick_place.m3_lab_test import M3LabDriver, record_summary, run_trials
+from depalletizing_pick_place.tools.m3_lab_test import M3LabDriver, record_summary, run_trials
 
 
 @pytest.fixture

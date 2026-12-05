@@ -36,7 +36,7 @@ AprilTags are a possible camera implementation, not a message requirement.
 
 ## Camera geometry and initial scene snapshot
 
-`depalletizing_pick_place.camera_scene.load_camera_scene(path)` validates the
+`depalletizing_pick_place.camera.camera_scene.load_camera_scene(path)` validates the
 camera-relevant subset of the shared YAML and returns an immutable CameraScene
 with CameraModel and ScenePart values. Unrelated shredder/gripper fields are not
 validated here; their owners retain that responsibility. The loader does not

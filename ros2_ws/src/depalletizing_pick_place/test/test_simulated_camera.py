@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from depalletizing_pick_place.camera_detection import DetectionSource, validated_parts
-from depalletizing_pick_place.camera_scene import load_camera_scene
+from depalletizing_pick_place.camera.camera_detection import DetectionSource, validated_parts
+from depalletizing_pick_place.camera.camera_scene import load_camera_scene
 
 
 @pytest.fixture

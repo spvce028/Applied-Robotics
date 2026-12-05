@@ -9,7 +9,7 @@ import pytest
 import yaml
 
 pytest.importorskip('rclpy.node')
-from depalletizing_pick_place.m3_lab_test import record_summary, run_trials, validated_plan
+from depalletizing_pick_place.tools.m3_lab_test import record_summary, run_trials, validated_plan
 
 
 @pytest.fixture
@@ -150,7 +150,7 @@ def test_unconfirmed_request_is_not_counted_as_success():
 
 
 def test_cli_writes_json_and_never_overwrites_existing_report(configuration, tmp_path, monkeypatch):
-    from depalletizing_pick_place import m3_lab_test as module
+    from depalletizing_pick_place.tools import m3_lab_test as module
     node = fake_driver(configuration)
     monkeypatch.setattr(module.rclpy, 'init', Mock())
     monkeypatch.setattr(module.rclpy, 'try_shutdown', Mock())
@@ -177,7 +177,7 @@ def test_cli_writes_json_and_never_overwrites_existing_report(configuration, tmp
 
 
 def test_cli_interrupt_requests_cancel_and_saves_uncertain_attempt(configuration, tmp_path, monkeypatch):
-    from depalletizing_pick_place import m3_lab_test as module
+    from depalletizing_pick_place.tools import m3_lab_test as module
     node = fake_driver(configuration)
     node._log_event.wait.return_value = False
     monkeypatch.setattr(module.rclpy, 'init', Mock())

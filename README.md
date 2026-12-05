@@ -2,6 +2,22 @@
 
 Repo for Applied Robotics - DOBOT Magician.
 
+## Repository layout
+
+| Location | Contents |
+|---|---|
+| `ros2_ws/src/depalletizing_msgs/` | Generated ROS detection message definitions |
+| `ros2_ws/src/depalletizing_interfaces/` | Shared models, units, errors and workflow logic |
+| `ros2_ws/src/depalletizing_pick_place/` | Runtime nodes, hardware clients, camera, simulation and lab tools |
+| `Milestones/` | Milestone requirements, reports and demonstration recordings |
+| `patches/` | Fixes for the pinned external DOBOT driver |
+| `dependencies.repos` | External source versions imported with vcstool |
+| `Dockerfile` | ROS environment, dependency import and workspace build |
+
+Runtime Python modules are grouped under `drivers/`, `camera/`,
+`visualization/`, `simulation/` and `tools/` inside the pick/place package.
+See its README for the detailed layout.
+
 ## Current status
 
 Milestone 2 (Basic Functionality and Simulation) was completed in the lab:

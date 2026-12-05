@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from depalletizing_pick_place.camera_geometry import is_point_visible
-from depalletizing_pick_place.camera_markers import (
+from depalletizing_pick_place.camera.camera_geometry import is_point_visible
+from depalletizing_pick_place.visualization.camera_markers import (
     DetectionMarkers, camera_markers, camera_quaternion,
 )
-from depalletizing_pick_place.camera_scene import load_camera_scene
+from depalletizing_pick_place.camera.camera_scene import load_camera_scene
 
 
 @pytest.fixture

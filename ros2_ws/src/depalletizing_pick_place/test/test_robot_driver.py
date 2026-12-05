@@ -134,8 +134,8 @@ _install_ros_stubs()
 from action_msgs.msg import GoalStatus  # noqa: E402
 from depalletizing_interfaces import errors as shared_errors  # noqa: E402
 from depalletizing_interfaces.models import RobotPose  # noqa: E402
-from depalletizing_pick_place import robot_driver  # noqa: E402
-from depalletizing_pick_place.robot_driver import (  # noqa: E402
+from depalletizing_pick_place.drivers import robot_driver  # noqa: E402
+from depalletizing_pick_place.drivers.robot_driver import (  # noqa: E402
     DobotActionRobot,
     WorkspaceLimits,
 )
@@ -255,7 +255,7 @@ def make_driver(ready=True, **kwargs):
     node = FakeNode()
     client = FakeActionClient(ready=ready)
     with patch(
-        "depalletizing_pick_place.robot_driver.ActionClient",
+        "depalletizing_pick_place.drivers.robot_driver.ActionClient",
         return_value=client,
     ):
         driver = DobotActionRobot(node, **kwargs)
@@ -352,7 +352,7 @@ def test_action_server_name_is_configurable():
     node = FakeNode()
     client = FakeActionClient()
     with patch(
-        "depalletizing_pick_place.robot_driver.ActionClient",
+        "depalletizing_pick_place.drivers.robot_driver.ActionClient",
         return_value=client,
     ) as constructor:
         driver = DobotActionRobot(node, action_server_name="/custom_ptp")
@@ -366,7 +366,7 @@ def test_invalid_configuration_is_rejected():
     node = FakeNode()
     client = FakeActionClient()
     with patch(
-        "depalletizing_pick_place.robot_driver.ActionClient",
+        "depalletizing_pick_place.drivers.robot_driver.ActionClient",
         return_value=client,
     ):
         for kwargs in (

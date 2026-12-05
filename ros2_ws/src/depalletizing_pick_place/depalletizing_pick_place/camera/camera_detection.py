@@ -3,8 +3,8 @@
 from dataclasses import dataclass
 
 from depalletizing_interfaces.units import normalize_part_yaw
-from depalletizing_pick_place.camera_geometry import finite_number, is_point_visible
-from depalletizing_pick_place.camera_scene import ScenePart
+from depalletizing_pick_place.camera.camera_geometry import finite_number, is_point_visible
+from depalletizing_pick_place.camera.camera_scene import ScenePart
 
 
 @dataclass(frozen=True)

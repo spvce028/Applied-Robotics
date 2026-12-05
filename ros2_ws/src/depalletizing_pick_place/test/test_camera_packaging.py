@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_camera_entry_points():
-    """Install each executable once, pointing at an existing main function."""
+    """Keep commands unique and their reorganized modules discoverable."""
     tree = ast.parse((ROOT / 'setup.py').read_text())
     setup = next(node for node in ast.walk(tree)
                  if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
@@ -19,11 +19,20 @@ def test_camera_entry_points():
     scripts = ast.literal_eval(entry_points)['console_scripts']
     names = [entry.split('=', 1)[0].strip() for entry in scripts]
     assert len(names) == len(set(names)), 'Duplicate console_scripts names'
-    for name in ('simulated_camera', 'camera_visualization'):
-        assert scripts.count(f'{name} = depalletizing_pick_place.{name}:main') == 1
-        module = ast.parse((ROOT / 'depalletizing_pick_place' / f'{name}.py').read_text())
-        assert any(isinstance(node, ast.FunctionDef) and node.name == 'main'
-                   for node in module.body)
+    assert {'simulated_camera', 'camera_visualization'} <= set(names)
+    for entry in scripts:
+        target = entry.split('=', 1)[1].strip()
+        module_name, function_name = target.split(':')
+        relative = Path(*module_name.split('.'))
+        module_path = ROOT / relative.with_suffix('.py')
+        module = ast.parse(module_path.read_text())
+        assert any(isinstance(node, ast.FunctionDef) and node.name == function_name
+                   for node in module.body), target
+        # find_packages() only installs directories that are Python packages.
+        for parent in module_path.parents:
+            if parent == ROOT:
+                break
+            assert (parent / '__init__.py').is_file(), parent
 
 
 def test_camera_dependencies():

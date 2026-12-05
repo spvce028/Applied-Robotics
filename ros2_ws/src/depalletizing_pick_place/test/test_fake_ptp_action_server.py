@@ -190,7 +190,7 @@ def _install_stubs():
 _install_stubs()
 
 from rclpy.action import CancelResponse, GoalResponse  # noqa: E402
-from depalletizing_pick_place import fake_ptp_action_server as fake_server  # noqa: E402
+from depalletizing_pick_place.simulation import fake_ptp_action_server as fake_server  # noqa: E402
 
 # The driver module keeps direct references to the imported classes, so the
 # stub modules can be removed to keep other test modules isolated.

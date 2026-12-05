@@ -14,7 +14,7 @@ from rcl_interfaces.srv import GetParameters
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.signals import SignalHandlerOptions
 
-from depalletizing_pick_place.m2_lab_test import LabDriver
+from depalletizing_pick_place.tools.m2_lab_test import LabDriver
 
 
 OBSERVATIONS = {

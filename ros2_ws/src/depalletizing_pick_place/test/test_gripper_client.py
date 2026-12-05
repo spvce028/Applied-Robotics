@@ -5,7 +5,7 @@ from unittest.mock import Mock
 from rclpy.task import Future
 
 from dobot_msgs.srv import GripperControl
-from depalletizing_pick_place.gripper_client import GripperClient
+from depalletizing_pick_place.drivers.gripper_client import GripperClient
 
 class TestGripperClient(unittest.TestCase):
     def setUp(self):

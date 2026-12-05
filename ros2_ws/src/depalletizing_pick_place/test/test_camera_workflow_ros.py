@@ -20,11 +20,15 @@ from rclpy.executors import MultiThreadedExecutor  # noqa: E402
 from rclpy.parameter import Parameter  # noqa: E402
 from std_srvs.srv import Trigger  # noqa: E402
 
-from depalletizing_pick_place.camera_scene import load_camera_scene  # noqa: E402
-from depalletizing_pick_place.fake_gripper_service import FakeGripperService  # noqa: E402
-from depalletizing_pick_place.fake_ptp_action_server import FakePTPActionServer  # noqa: E402
+from depalletizing_pick_place.camera.camera_scene import load_camera_scene  # noqa: E402
+from depalletizing_pick_place.simulation.fake_gripper_service import (  # noqa: E402
+    FakeGripperService,
+)
+from depalletizing_pick_place.simulation.fake_ptp_action_server import (  # noqa: E402
+    FakePTPActionServer,
+)
 from depalletizing_pick_place.main_node import DepalletizingMainNode  # noqa: E402
-from depalletizing_pick_place.simulated_camera import SimulatedCamera  # noqa: E402
+from depalletizing_pick_place.camera.simulated_camera import SimulatedCamera  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parents[1]

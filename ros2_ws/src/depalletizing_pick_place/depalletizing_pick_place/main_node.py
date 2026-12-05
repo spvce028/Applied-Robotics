@@ -19,8 +19,8 @@ from depalletizing_interfaces.placement import plan_placement
 from depalletizing_interfaces.workflow import PickAndPlaceWorkflow
 from depalletizing_interfaces.waypoints import WaypointExecutor
 from depalletizing_pick_place.pick_place import MOVL, PickPlace
-from depalletizing_pick_place.robot_driver import DobotActionRobot, WorkspaceLimits
-from depalletizing_pick_place.gripper_client import GripperClient
+from depalletizing_pick_place.drivers.robot_driver import DobotActionRobot, WorkspaceLimits
+from depalletizing_pick_place.drivers.gripper_client import GripperClient
 
 
 class DepalletizingMainNode(Node):

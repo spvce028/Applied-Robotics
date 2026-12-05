@@ -15,12 +15,12 @@ from rclpy.executors import SingleThreadedExecutor  # noqa: E402
 from rclpy.parameter import Parameter  # noqa: E402
 from visualization_msgs.msg import Marker, MarkerArray  # noqa: E402
 
-from depalletizing_pick_place.camera_scene import load_camera_scene  # noqa: E402
-from depalletizing_pick_place.camera_visualization import (  # noqa: E402
+from depalletizing_pick_place.camera.camera_scene import load_camera_scene  # noqa: E402
+from depalletizing_pick_place.visualization.camera_visualization import (  # noqa: E402
     CameraVisualization, to_ros_marker,
 )
-from depalletizing_pick_place.camera_markers import camera_markers  # noqa: E402
-from depalletizing_pick_place.simulated_camera import SimulatedCamera  # noqa: E402
+from depalletizing_pick_place.visualization.camera_markers import camera_markers  # noqa: E402
+from depalletizing_pick_place.camera.simulated_camera import SimulatedCamera  # noqa: E402
 
 
 SCENE = Path(__file__).resolve().parents[1] / 'config/scene.yaml'
@@ -33,7 +33,9 @@ def test_installed_camera_entry_points_and_configuration():
     from ament_index_python.packages import get_package_share_directory
 
     installed = distribution('depalletizing_pick_place')
-    for name in ('simulated_camera', 'camera_visualization'):
+    for name in ('depalletizing_node', 'simulated_camera', 'camera_visualization',
+                 'fake_ptp_action_server', 'fake_gripper_service',
+                 'm2_lab_test', 'm3_lab_test'):
         entries = [entry for entry in installed.entry_points
                    if entry.group == 'console_scripts' and entry.name == name]
         assert len(entries) == 1

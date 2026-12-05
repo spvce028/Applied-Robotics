@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from depalletizing_pick_place.camera_geometry import is_point_visible
-from depalletizing_pick_place.camera_scene import load_camera_scene, parse_camera_scene
+from depalletizing_pick_place.camera.camera_geometry import is_point_visible
+from depalletizing_pick_place.camera.camera_scene import load_camera_scene, parse_camera_scene
 
 
 SCENE = Path(__file__).resolve().parents[1] / 'config' / 'scene.yaml'

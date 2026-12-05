@@ -8,9 +8,9 @@ from depalletizing_msgs.msg import DetectedPart, DetectedPartArray
 import rclpy
 from rclpy.node import Node
 
-from depalletizing_pick_place.camera_detection import DetectionSource
-from depalletizing_pick_place.camera_geometry import finite_number
-from depalletizing_pick_place.camera_scene import load_camera_scene
+from depalletizing_pick_place.camera.camera_detection import DetectionSource
+from depalletizing_pick_place.camera.camera_geometry import finite_number
+from depalletizing_pick_place.camera.camera_scene import load_camera_scene
 
 
 class SimulatedCamera(Node):

@@ -2,7 +2,7 @@
 
 import pytest
 
-from depalletizing_pick_place.m2_lab_test import transport_via, update_yaml_text
+from depalletizing_pick_place.tools.m2_lab_test import transport_via, update_yaml_text
 
 
 def test_transport_via_is_raised_midpoint():

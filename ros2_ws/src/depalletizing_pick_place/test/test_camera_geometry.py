@@ -5,7 +5,7 @@ import math
 
 import pytest
 
-from depalletizing_pick_place.camera_geometry import (
+from depalletizing_pick_place.camera.camera_geometry import (
     CameraModel, is_point_visible, world_to_camera,
 )
 

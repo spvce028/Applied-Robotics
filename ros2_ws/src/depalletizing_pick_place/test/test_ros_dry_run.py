@@ -18,8 +18,8 @@ from rclpy.action import GoalResponse
 from rclpy.parameter import Parameter
 from std_srvs.srv import Trigger
 
-from depalletizing_pick_place.fake_ptp_action_server import FakePTPActionServer
-from depalletizing_pick_place.fake_gripper_service import FakeGripperService
+from depalletizing_pick_place.simulation.fake_ptp_action_server import FakePTPActionServer
+from depalletizing_pick_place.simulation.fake_gripper_service import FakeGripperService
 from depalletizing_pick_place.main_node import DepalletizingMainNode
 
 

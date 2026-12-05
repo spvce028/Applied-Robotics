@@ -9,7 +9,8 @@ from .models import OperationResult, RobotPose
 
 
 def part_to_pick_pose(part) -> RobotPose:
-    """Build a pick pose from one detected part.
+    """
+    Build a pick pose from one detected part.
 
     ``z`` is the top face reported by the camera. ``yaw`` is the gripper
     angle for the pick. The place angle is not derived here.
@@ -41,7 +42,8 @@ def part_to_pick_pose(part) -> RobotPose:
 
 
 class DetectionCycle:
-    """Place every part from the latest detection, then stop when none remain.
+    """
+    Place every part from the latest detection, then stop when none remain.
 
     ``latest_parts`` is called again after each successful place, so a part
     that leaves the camera view is not picked twice. Parts already placed in
@@ -58,7 +60,8 @@ class DetectionCycle:
         transport_waypoints: Iterable[RobotPose] = (),
         plan_part: Callable | None = None,
     ):
-        """Store the single-part workflow and the detection source.
+        """
+        Store the single-part workflow and the detection source.
 
         ``plan_part(part, pick_pose)`` may return an OperationResult to reject
         the part before motion, or ``(place_pose, waypoints)`` for that part.

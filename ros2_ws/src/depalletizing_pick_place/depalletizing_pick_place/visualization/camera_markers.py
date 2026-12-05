@@ -4,8 +4,8 @@ from dataclasses import dataclass
 import math
 
 from depalletizing_interfaces.units import deg_to_rad, mm_to_m
-from depalletizing_pick_place.camera_detection import validated_parts
-from depalletizing_pick_place.camera_geometry import finite_number
+from depalletizing_pick_place.camera.camera_detection import validated_parts
+from depalletizing_pick_place.camera.camera_geometry import finite_number
 
 
 @dataclass(frozen=True)

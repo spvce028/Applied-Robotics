@@ -12,11 +12,11 @@ from tf2_ros.static_transform_broadcaster import StaticTransformBroadcaster
 from visualization_msgs.msg import Marker, MarkerArray
 
 from depalletizing_interfaces.units import mm_to_m
-from depalletizing_pick_place.camera_geometry import finite_number
-from depalletizing_pick_place.camera_markers import (
+from depalletizing_pick_place.camera.camera_geometry import finite_number
+from depalletizing_pick_place.visualization.camera_markers import (
     DetectionMarkers, camera_markers, camera_quaternion,
 )
-from depalletizing_pick_place.camera_scene import load_camera_scene
+from depalletizing_pick_place.camera.camera_scene import load_camera_scene
 
 
 def to_ros_marker(spec, frame, stamp, lifetime=0.0):
