@@ -22,7 +22,7 @@ setup(
         ),
         (
             os.path.join('share', package_name, 'config'),
-            glob('config/*.yaml'),
+            glob('config/*.yaml') + glob('config/*.rviz'),
         ),
     ],
     install_requires=['setuptools'],
@@ -45,6 +45,8 @@ setup(
             'depalletizing_pick_place.fake_gripper_service:main',
             'm2_lab_test = depalletizing_pick_place.m2_lab_test:main',
             'm3_lab_test = depalletizing_pick_place.m3_lab_test:main',
+            'simulated_camera = depalletizing_pick_place.simulated_camera:main',
+            'camera_visualization = depalletizing_pick_place.camera_visualization:main',
         ],
     },
 )
