@@ -38,3 +38,5 @@ depalletizing_main_node:
     workspace_z_max: 300.0
     workspace_r_min: -360.0
     workspace_r_max: 360.0
+
+    gripper_max_opening: 27.5

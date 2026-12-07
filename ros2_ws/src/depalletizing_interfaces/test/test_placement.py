@@ -3,6 +3,7 @@
 from depalletizing_interfaces.errors import (
     ERROR_DOES_NOT_FIT,
     ERROR_OUT_OF_WORKSPACE,
+    ERROR_TOO_WIDE_FOR_GRIPPER,
 )
 from depalletizing_interfaces.models import RobotPose
 from depalletizing_interfaces.placement import (
@@ -61,6 +62,43 @@ def test_oversized_part_is_rejected_without_waypoints():
     assert result.error_code == ERROR_DOES_NOT_FIT
     assert place is None
     assert route == ()
+
+
+def test_too_wide_part_is_rejected_without_waypoints():
+    """Reject parts wider than the measured gripper opening before motion."""
+    result, place, route = plan_placement(
+        Part(yaw=0.0, length=47.8, width=30.0),
+        RobotPose(10, 0, 20, 0),
+        RobotPose(80, 40, 30, 0),
+        slot_yaw=0.0,
+        slot_length=74.0,
+        slot_width=33.0,
+        approach_height=50.0,
+        gripper_max_opening=27.5,
+    )
+
+    assert result.success is False
+    assert result.error_code == ERROR_TOO_WIDE_FOR_GRIPPER
+    assert place is None
+    assert route == ()
+
+
+def test_gripper_width_boundary_is_accepted():
+    """A part whose width equals the measured opening is allowed."""
+    result, place, route = plan_placement(
+        Part(yaw=0.0, length=47.8, width=27.5),
+        RobotPose(10, 0, 20, 0),
+        RobotPose(80, 40, 30, 0),
+        slot_yaw=0.0,
+        slot_length=74.0,
+        slot_width=33.0,
+        approach_height=50.0,
+        gripper_max_opening=27.5,
+    )
+
+    assert result.success is True
+    assert place is not None
+    assert len(route) == 4
 
 
 def test_route_lifts_rotates_with_a_nudge_and_lowers():

@@ -55,6 +55,9 @@ class DepalletizingMainNode(Node):
         self.declare_parameter('slot_length', 74.0)
         self.declare_parameter('slot_width', 33.0)
         self.declare_parameter('transport_clearance', 50.0)
+        # Measured safe gripper opening (mm). Parts wider than this are rejected
+        # before motion. Placeholder until the real gripper is measured.
+        self.declare_parameter('gripper_max_opening', 27.5)
 
         # Required gripper parameters
         self.declare_parameter('gripper_service_name', rclpy.Parameter.Type.STRING)
@@ -575,6 +578,7 @@ class DepalletizingMainNode(Node):
             slot_width=self.get_parameter('slot_width').value,
             approach_height=self.get_parameter('approach_height').value,
             clearance=self.get_parameter('transport_clearance').value,
+            gripper_max_opening=self.get_parameter('gripper_max_opening').value,
         )
         if not result.success:
             return result

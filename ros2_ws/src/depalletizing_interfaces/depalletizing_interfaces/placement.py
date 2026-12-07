@@ -13,7 +13,12 @@ applied, so the rotation step also moves one millimetre.
 
 import math
 
-from .errors import ERROR_DOES_NOT_FIT, ERROR_OUT_OF_WORKSPACE, ERROR_WORKFLOW_ERROR
+from .errors import (
+    ERROR_DOES_NOT_FIT,
+    ERROR_OUT_OF_WORKSPACE,
+    ERROR_TOO_WIDE_FOR_GRIPPER,
+    ERROR_WORKFLOW_ERROR,
+)
 from .models import OperationResult, RobotPose
 from .units import normalize_deg
 
@@ -71,6 +76,15 @@ def part_fits_slot(length, width, slot_length, slot_width):
     return length <= slot_length and width <= slot_width
 
 
+def part_fits_gripper(width, max_opening):
+    """Check whether the part's short side can enter the measured gripper."""
+    if not all(_finite(value) for value in (width, max_opening)):
+        raise ValueError('Part width and gripper opening must be finite numbers.')
+    if min(width, max_opening) <= 0.0:
+        raise ValueError('Part width and gripper opening must be greater than zero.')
+    return width <= max_opening
+
+
 def build_transport_route(
     pick,
     place,
@@ -112,6 +126,7 @@ def plan_placement(
     approach_height,
     clearance=50.0,
     j4_limit=J4_LIMIT_DEG,
+    gripper_max_opening=None,
 ):
     """
     Return a failure, or the place pose and its transport route.
@@ -140,6 +155,26 @@ def plan_placement(
             None,
             (),
         )
+
+    if gripper_max_opening is not None:
+        try:
+            graspable = part_fits_gripper(part.width, gripper_max_opening)
+        except (AttributeError, ValueError) as error:
+            return (
+                OperationResult(False, str(error), ERROR_WORKFLOW_ERROR),
+                None,
+                (),
+            )
+        if not graspable:
+            return (
+                OperationResult(
+                    False,
+                    'Part is too wide for the gripper opening.',
+                    ERROR_TOO_WIDE_FOR_GRIPPER,
+                ),
+                None,
+                (),
+            )
 
     try:
         place_r = choose_place_angle(part.yaw, slot_yaw, j4_limit)
