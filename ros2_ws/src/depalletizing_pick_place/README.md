@@ -15,7 +15,8 @@ Within the Python directory `depalletizing_pick_place/`:
 | `camera/` | Scene loading, visibility, detection snapshots and simulated camera node |
 | `visualization/` | Camera TF and RViz marker generation/publication |
 | `simulation/` | Fake PTP action server and fake gripper service |
-| `tools/` | M2/M3 interactive lab tools |
+| `tools/` | M2/M3 lab tools and M4 acceptance preparation |
+| `integration/` | Shared scene-to-main-node configuration wiring |
 
 The sibling directories `config/`, `launch/` and `test/` retain their existing
 paths. ROS package names, executable names, topics, services and configuration
@@ -24,6 +25,78 @@ paths are unchanged. Python imports use the new subpackage paths, for example
 
 After updating an existing checkout, rebuild and source the workspace before
 using `ros2 run`, so its installed entry points target the reorganized modules.
+
+## M4 simulation
+
+After building and sourcing the Humble workspace, use the same ROS domain in
+every terminal:
+
+```bash
+export ROS_DOMAIN_ID=73
+ros2 launch depalletizing_pick_place m4.launch.py use_rviz:=true
+```
+
+This starts fake motion/gripper servers, the camera and its visualization.
+Omit `use_rviz:=true` for headless tests. Nothing moves automatically. In another
+sourced terminal, wait for a detection before starting:
+
+```bash
+ros2 topic echo /detected_parts --once
+ros2 service call /confirm_homing std_srvs/srv/Trigger '{}'
+ros2 service call /start_depalletizing std_srvs/srv/Trigger '{}'
+```
+
+Cancel through `/cancel_depalletizing`. M4 currently supports only
+`simulation:=true camera:=sim`; real-camera/hardware modes are pending.
+
+**Configuration.** `scene_file:=/absolute/path/scene.yaml` supplies geometry;
+`config:=/absolute/path/motion.yaml` supplies motion settings. Tool placement is
+the slot centre plus `placement.tool_offset_base` along base_link axes. Zero
+offset is a simulation assumption; slot tilt differs from yaw. M4 computes routes
+from detections; legacy launch without `scene_file` retains fixed routes.
+
+**Camera.** YAML mode is a static preview. Live removal uses `scene_source:=topic`:
+Area A publishes complete `/scene_parts` snapshots at about 5 Hz, with unique
+IDs, timestamps, top-face z and sizes in base_link. `/detected_parts` contains
+visible centres. An observed empty scene publishes `[]`; missing/invalid/stale
+sources pause output (timeout: 2 s). The camera does not process images or check
+collisions. RViz topics: `/camera_markers`, `/detected_part_markers`.
+
+**Frames.** Poses use mm/degrees; TF/markers use metres/radians via
+`depalletizing_interfaces.units`. Tool `r` is absolute; part yaw is in `(-90,90]`.
+`magician_base_link -> base_link` defaults to identity; `base_offset_*` sets its
+translation in mm and rotation in degrees, without changing robot commands.
+The model's root/base Z offset already exists. Keep one TF owner per child;
+disable ours with `publish_base_tf:=false` or `publish_camera_tf:=false` when
+externally supplied. Physical alignment still needs measurement.
+
+**Acceptance preparation.** From `ros2_ws` in a sourced repository checkout:
+
+```bash
+M4_SOURCE_STATE=clean
+test -z "$(git status --porcelain)" || M4_SOURCE_STATE=dirty
+python3 -m depalletizing_pick_place.tools.m4_acceptance \
+  --scene-file src/depalletizing_pick_place/config/scene.yaml \
+  --motion-config src/depalletizing_pick_place/config/simulation.yaml \
+  --revision "$(git rev-parse HEAD)" --source-state "$M4_SOURCE_STATE" \
+  --seed 73 --output "$HOME/m4-acceptance/session-001"
+```
+
+This creates seeded scenes, config hashes, a manifest and an empty results CSV;
+it executes no trials and never overwrites a session. Cases include ten runs
+with three IDs each, rejection cases, angles and source loss. C8 must supply the
+blocked J4 fixture: absolute yaw alone is insufficient (`r = J1 + J4`).
+
+For acceptance, agree the proposed 27/30 criterion and yaw tolerance; use a clean
+revision, rebuilt image and saved configs. Run each scene through the live source.
+Record object outcomes, yaw/error and logs/bag/screen evidence in the CSV/manifest;
+keep failed attempts and retries. All rejections must precede any motion/gripper
+command. Missing evidence or blocked cases never count as passed.
+
+Still pending: A's live attachment/removal and rejection display, C's moving
+joints/route IK, and E's initial/stale detection guards. The workflow currently
+allows fixed-pick fallback and retains stale input. Fake completion alone does
+not establish object placement or full M4 acceptance.
 
 The main entry point for robot motion is `DobotActionRobot`, an asynchronous
 ROS 2 action client for the `dobot_msgs/action/PointToPoint` action server
@@ -468,7 +541,7 @@ dependency from the repository's `dependencies.repos` has been imported and its
 requirements installed, or use the Docker image which performs those steps.
 
 ```bash
-colcon test --packages-select depalletizing_pick_place
+colcon test --packages-select depalletizing_interfaces depalletizing_pick_place
 colcon test-result --verbose
 ```
 

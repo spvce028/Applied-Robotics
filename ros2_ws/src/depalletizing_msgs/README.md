@@ -73,7 +73,8 @@ python3 -m pytest src/depalletizing_pick_place/test/test_camera_geometry.py src/
 Generated-message tests require a built ROS workspace and must execute for ROS
 acceptance. Geometry/scene tests need pytest and PyYAML but no ROS.
 The simulated-camera publisher, camera TF and observation markers are now
-implemented in depalletizing_pick_place; see that package's CAMERA.md for commands
-and the live scene-update contract.
+implemented in depalletizing_pick_place; see its
+[M4 guide](../depalletizing_pick_place/README.md#m4-simulation) for commands and
+the live scene-update contract.
 The current workflow does not yet enforce all documented freshness/field rules;
 Area E must enforce those at its input boundary before hardware use.
