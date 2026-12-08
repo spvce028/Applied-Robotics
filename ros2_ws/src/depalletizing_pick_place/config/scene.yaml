@@ -40,6 +40,11 @@ shredder:
   low_height: 50.0    # front wall, where the slope starts
   high_height: 110.0  # back wall and flat top, where the slope ends
 
+# Tool reference point relative to the slot centre, expressed in base_link.
+# Zero is an explicit simulation assumption, not a measured hardware grasp/drop offset.
+placement:
+  tool_offset_base: {x: 0.0, y: 0.0, z: 0.0}
+
 gripper:
   max_opening: 27.5   # mm, datasheet value - TODO: measure (package 9)
 
