@@ -159,10 +159,31 @@ index a91caf7..b692946 100644
          for t in range(steps_num-1):
              t =t / (steps_num-2)
 diff --git a/dobot_state_updater/dobot_state_updater/dobot_state_publ.py b/dobot_state_updater/dobot_state_updater/dobot_state_publ.py
-index 0f1a93b..79d9cc4 100755
+index 0f1a93b..88b2b8b 100755
 --- a/dobot_state_updater/dobot_state_updater/dobot_state_publ.py
 +++ b/dobot_state_updater/dobot_state_updater/dobot_state_publ.py
-@@ -42,7 +42,9 @@ class DobotPublisher(Node):
+@@ -1,3 +1,4 @@
+ import rclpy
++from rclpy.clock import Clock, ClockType
+ from rclpy.node import Node
+ from sensor_msgs.msg import JointState
+@@ -24,9 +25,13 @@ class DobotPublisher(Node):
+         self.publisher_alarms = self.create_publisher(DobotAlarmCodes, 'dobot_alarms', 10)
+         self.subscription = self.create_subscription(GripperStatus, 'gripper_status_rviz', self.listener_callback, 10)
+         timer_period = 0.05  # 50ms = 20Hz
+-        self.timer = self.create_timer(timer_period, self.timer_callback)
++        # Keep serial polling independent of system time changes.
++        poll_clock = Clock(clock_type=ClockType.STEADY_TIME)
++        self.timer = self.create_timer(timer_period, self.timer_callback, clock=poll_clock)
+         timer_period_alarms = 0.1 # 100ms = 10 Hz
+-        self.timer_alarms = self.create_timer(timer_period_alarms, self.timer_callback_alarms)
++        self.timer_alarms = self.create_timer(
++            timer_period_alarms, self.timer_callback_alarms, clock=poll_clock
++        )
+         self.br = TransformBroadcaster(self)
+         self.gripper_width = 0.0
+         self.RAIL_IN_USE = False
+@@ -42,7 +47,9 @@ class DobotPublisher(Node):
              self.gripper_width = 0.0
  
      def ignore_msg(self):

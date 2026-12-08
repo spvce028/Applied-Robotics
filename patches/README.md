@@ -11,16 +11,22 @@ pinned in `dependencies.repos` (`6d322f4`).
 
 ## What the patch fixes
 
-| File | Change | Problem from the M3 hardware test (30.11.2026) |
+| File | Change | Observed problem |
 |---|---|---|
 | `dobot_driver/dobot_driver/interface.py` | Every serial exchange takes an exclusive `flock` on the port in addition to the thread lock. Replies are read with a deadline (`DOBOT_REPLY_TIMEOUT`, default 1 s), matched by command id, and stale input is flushed before each command. `send_only` consumes the arm's reply while holding the lock. Read requests are retried once; write requests are never sent twice. | Gripper commands ignored or timing out, `/dobot_pose_raw` stopping. The gripper, motion, homing and state-publisher nodes are separate processes on the same port; the original per-process lock let them read each other's replies or block forever. |
 | `dobot_state_updater/dobot_state_updater/dobot_state_publ.py` | `ignore_msg` no longer flushes the serial input buffer. | Flushing without the port lock could drop another process' reply. |
+| `dobot_state_updater/dobot_state_updater/dobot_state_publ.py` | Pose and alarm polling use a monotonic clock (`STEADY_TIME`). ROS message timestamps still use the node clock. | On 8 December, WSL system-clock jumps coincided with gaps of about 20.6 s in pose, joint, and alarm messages. A passive probe's monotonic timer kept running during the gaps. |
 | `dobot_kinematics/dobot_kinematics/collision_detection_server.py` | The step search loop in `linear_trajecory_to_discrete_waypoints` is replaced by its closed form. Results for normal segments are unchanged. | Validator hung on a pure rotation at the alignment waypoint. The loop never ended for segments of at most 0.5 mm, nor for lengths that are an exact multiple of 0.5 mm. |
 
-Tested without hardware against a simulated arm on a pseudo terminal (two processes,
-400 reads with interleaved gripper commands, silent arm, stale input) and with checks
-of the waypoint function. Before the patch, the same checks failed or hung.
-**Not yet verified on the real robot.**
+The serial changes were tested against a simulated arm on a pseudo terminal
+with two processes, 400 reads interleaved with gripper commands, a silent arm,
+and stale input. Separate checks exercised the waypoint function. Before the
+patch, the same checks failed or hung.
+
+On the real Dobot, a 35-second recording after the timer update showed a maximum
+pose gap of 66 ms despite another WSL clock jump of about 20 s. The next M3 dry
+run completed in 40.3 s, compared with about 127 and 132 s in two runs before
+the update at the same speed. Intermittent gripper reply timeouts remain open.
 
 ## Applying the patch
 
@@ -29,6 +35,23 @@ of the waypoint function. Before the patch, the same checks failed or hung.
 Nothing to do. The `Dockerfile` imports the driver and applies the patch.
 
 ### Local workspace
+
+If you already applied the original driver patch from project commit `74349f1`,
+run this from the project root to replace it. The first two checks run before
+either patch is applied:
+
+```bash
+driver=ros2_ws/src/magician_ros2
+(
+  set -o pipefail
+  git show HEAD:patches/magician_ros2.patch | git -C "$driver" apply --cached --check - &&
+  git show 74349f1:patches/magician_ros2.patch | git -C "$driver" apply --reverse --check - &&
+  git show 74349f1:patches/magician_ros2.patch | git -C "$driver" apply --reverse - &&
+  git show HEAD:patches/magician_ros2.patch | git -C "$driver" apply -
+)
+```
+
+Rebuild the three packages in step 3 below, then restart the driver.
 
 Assuming the driver is cloned in `~/magician_ros2_control_system_ws/src` (adjust the path):
 
