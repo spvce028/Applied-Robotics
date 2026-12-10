@@ -71,10 +71,9 @@ def launch_nodes(context):
     ))
     if LaunchConfiguration('use_rviz').perform(context) == 'true':
         description = get_package_share_directory('dobot_description')
-        display_arguments = {
-            'DOF': '4', 'tool': 'gripper',
-            'gui': 'true' if simulation else 'false',
-        }
+        # No slider GUI: in simulation the fake PTP server publishes
+        # joint_states, on hardware the DOBOT state publisher does.
+        display_arguments = {'DOF': '4', 'tool': 'gripper', 'gui': 'false'}
         rviz_config = LaunchConfiguration('rviz_config').perform(context)
         if rviz_config:
             display_arguments['rvizconfig'] = rviz_config

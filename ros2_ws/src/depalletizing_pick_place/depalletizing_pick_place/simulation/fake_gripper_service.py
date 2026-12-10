@@ -10,6 +10,7 @@ import math
 import threading
 
 import rclpy
+from dobot_msgs.msg import GripperStatus
 from dobot_msgs.srv import GripperControl
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
@@ -33,6 +34,9 @@ class FakeGripperService(Node):
         self._state_lock = threading.Lock()
         self._requests = []
         self._is_closed = False
+        self._status_publisher = self.create_publisher(
+            GripperStatus, 'gripper_status_rviz', 10,
+        )
         self.create_service(
             GripperControl, self.get_parameter('service_name').value, self.handle_request,
             callback_group=ReentrantCallbackGroup(),
@@ -66,6 +70,9 @@ class FakeGripperService(Node):
         if response.success:
             with self._state_lock:
                 self._is_closed = request.gripper_state == 'close'
+            status = GripperStatus()
+            status.status = 'closed' if request.gripper_state == 'close' else 'opened'
+            self._status_publisher.publish(status)
         response.message = "fake " + ("failure" if mode == "fail" else "ok")
         return response
 
