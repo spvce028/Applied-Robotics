@@ -6,6 +6,10 @@ feedback, and finishes successfully after a short simulated movement. It also
 honours cancellation requests so the whole driver workflow can be exercised
 without hardware.
 
+It also publishes ``joint_states`` for the RViz robot model, computed from the
+simulated pose like the real driver's state publisher does, so the arm in RViz
+follows the workflow instead of the ``joint_state_publisher_gui`` sliders.
+
 The execute callback follows the rclpy contract: it returns a
 ``PointToPoint.Result`` message. It runs in an executor worker thread, so a
 ``MultiThreadedExecutor`` is required to process cancel requests while a
@@ -17,16 +21,31 @@ import threading
 import time
 
 from dobot_msgs.action import PointToPoint
+from dobot_msgs.msg import GripperStatus
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.clock import Clock, ClockType
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
+from sensor_msgs.msg import JointState
 
+from depalletizing_interfaces.models import RobotPose
+from depalletizing_interfaces.reachability import check_pose
+from depalletizing_pick_place.simulation.joint_states import (
+    gripper_width_for,
+    GRIPPER_CLOSED_M,
+    JOINT_NAMES,
+    rviz_joint_positions,
+)
 import rclpy
 
 
 SUPPORTED_MOTION_TYPES = (1, 2, 4, 5)
+# 20 Hz, like the DOBOT driver's state publisher.
+JOINT_STATE_PERIOD = 0.05
+# All joints at zero: shown until the simulated pose is reachable.
+ZERO_JOINT_POSITIONS = (0.0, 0.0, 0.0, 0.0)
+SIMULATION_START_POSE = (200.0, 0.0, 100.0, 0.0)
 
 
 def interpolate_pose(start, target, progress):
@@ -79,12 +98,25 @@ class FakePTPActionServer(Node):
         self.action_name = action_name
         self.feedback_interval = feedback_interval
         self.movement_duration = movement_duration
-        self._clock = Clock(clock_type=ClockType.STEADY_TIME)
+        self._steady_clock = Clock(clock_type=ClockType.STEADY_TIME)
         self._lock = threading.Lock()
         self._current_pose = list(start_pose or [0.0, 0.0, 0.0, 0.0])
         self._active = None
         # Cancellation must run while the blocking simulated execute loop runs.
         self._action_group = ReentrantCallbackGroup()
+
+        self._gripper_width = GRIPPER_CLOSED_M
+        self._last_joints = list(ZERO_JOINT_POSITIONS)
+        self._pose_unreachable = False
+        self._joint_publisher = self.create_publisher(
+            JointState, "joint_states", 10,
+        )
+        self._gripper_subscription = self.create_subscription(
+            GripperStatus, "gripper_status_rviz", self.gripper_status_callback, 10,
+        )
+        self._joint_timer = self.create_timer(
+            JOINT_STATE_PERIOD, self.publish_joint_state,
+        )
 
         self._action_server = ActionServer(
             self,
@@ -105,6 +137,38 @@ class FakePTPActionServer(Node):
         with self._lock:
             return list(self._current_pose)
 
+    def gripper_status_callback(self, message):
+        """Open or close the RViz gripper like the driver's state publisher."""
+        self._gripper_width = gripper_width_for(
+            message.status, self._gripper_width,
+        )
+
+    def publish_joint_state(self):
+        """Publish the joint positions for the current simulated pose.
+
+        If the pose is out of reach, the arm stays where it was last and a
+        warning is logged once.
+        """
+        positions = rviz_joint_positions(self.current_pose, self._gripper_width)
+        if positions is None:
+            if not self._pose_unreachable:
+                self.get_logger().warning(
+                    "Simulated pose is out of the arm's reach; RViz keeps "
+                    "the last reachable joint positions."
+                )
+            self._pose_unreachable = True
+            positions = self._last_joints + [self._gripper_width]
+        else:
+            self._pose_unreachable = False
+            self._last_joints = positions[:4]
+
+        message = JointState()
+        message.header.stamp = self.get_clock().now().to_msg()
+        message.name = list(JOINT_NAMES)
+        message.position = positions
+        self._joint_publisher.publish(message)
+        return message
+
     def goal_callback(self, goal_request):
         """Accept only well-formed Cartesian goals with a known motion type."""
         target = list(goal_request.target_pose)
@@ -116,6 +180,12 @@ class FakePTPActionServer(Node):
         if not valid:
             self.get_logger().warning("Rejecting invalid fake PTP goal.")
             return GoalResponse.REJECT
+
+        if goal_request.motion_type in (1, 2):   # MOVJ_XYZ / MOVL_XYZ
+            reach = check_pose(RobotPose(*target))
+            if not reach.success:
+                self.get_logger().warning(f"Rejecting fake PTP goal: {reach.message}")
+                return GoalResponse.REJECT
 
         self.get_logger().info("Fake PTP goal accepted.")
         return GoalResponse.ACCEPT
@@ -138,12 +208,12 @@ class FakePTPActionServer(Node):
             self._active = goal_handle
             start = list(self._current_pose)
 
-        start_time = self._clock.now()
+        start_time = self._steady_clock.now()
         pose = list(start)
         try:
             while True:
                 elapsed = (
-                    self._clock.now() - start_time
+                    self._steady_clock.now() - start_time
                 ).nanoseconds / 1e9
                 progress = min(max(elapsed / self.movement_duration, 0.0), 1.0)
                 pose = interpolate_pose(start, target, progress)
@@ -173,7 +243,7 @@ class FakePTPActionServer(Node):
 def main(args=None):
     """Run the fake PTP action server."""
     rclpy.init(args=args)
-    node = FakePTPActionServer()
+    node = FakePTPActionServer(start_pose=list(SIMULATION_START_POSE))
     executor = MultiThreadedExecutor()
     executor.add_node(node)
     try:

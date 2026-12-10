@@ -16,6 +16,7 @@ from std_srvs.srv import Trigger
 from depalletizing_interfaces.detection_cycle import DetectionCycle
 from depalletizing_interfaces.models import OperationResult, RobotPose
 from depalletizing_interfaces.placement import plan_placement
+from depalletizing_interfaces.reachability import check_pick_and_place
 from depalletizing_interfaces.workflow import PickAndPlaceWorkflow
 from depalletizing_interfaces.waypoints import WaypointExecutor
 from depalletizing_pick_place.pick_place import MOVL, PickPlace
@@ -582,6 +583,11 @@ class DepalletizingMainNode(Node):
         )
         if not result.success:
             return result
+        reach = check_pick_and_place(
+            pick_pose, place_pose, route, self.get_parameter('approach_height').value,
+        )
+        if not reach.success:
+            return reach
         return place_pose, route
 
     def _current_parts(self):
@@ -665,8 +671,15 @@ class DepalletizingMainNode(Node):
                     plan_part=self._plan_detected_part,
                 ).run()
             else:
+                pick_pose = self._read_pose('pick')
+                reach = check_pick_and_place(
+                    pick_pose, place_pose, transport_poses,
+                    self.get_parameter('approach_height').value,
+                )
+                if not reach.success:
+                    raise RuntimeError(reach.message)
                 workflow_future = self.workflow.execute_pick_and_place(
-                    self._read_pose('pick'),
+                    pick_pose,
                     place_pose,
                     transport_waypoints=transport_poses,
                 )

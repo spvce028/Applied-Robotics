@@ -25,7 +25,7 @@ def test_m3_runner_preserves_live_route_and_completes_two_cycles(isolated_dry_ru
     route = [
         200.0, 0.0, 150.0, 15.0,
         200.0, 0.0, 150.0, -60.0,
-        250.0, 100.0, 150.0, -60.0,
+        180.0, 100.0, 150.0, -60.0,
     ]
     node.set_parameters([
         Parameter('pick_r', value=15.0), Parameter('place_r', value=-60.0),

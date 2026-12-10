@@ -8,7 +8,7 @@ depalletizing_main_node:
     pick_z: 50.0
     pick_r: 15.0
 
-    place_x: 250.0
+    place_x: 180.0
     place_y: 100.0
     place_z: 50.0
     place_r: -60.0
@@ -23,7 +23,7 @@ depalletizing_main_node:
     transport_waypoints: [
       200.0, 0.0, 150.0, 15.0,
       200.0, 0.0, 150.0, -60.0,
-      250.0, 100.0, 150.0, -60.0
+      180.0, 100.0, 150.0, -60.0
     ]
 
     gripper_service_name: /dobot_gripper_service
