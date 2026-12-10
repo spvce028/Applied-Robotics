@@ -97,7 +97,7 @@ def ros_dry_run():
         values = config['depalletizing_main_node']['ros__parameters']
         values['gripper_service_name'] = gripper_name
         values['transport_waypoints'] = [
-            210.0, 20.0, 150.0, 0.0, 240.0, 80.0, 150.0, 0.0,
+            210.0, 20.0, 150.0, 0.0, 180.0, 80.0, 150.0, 0.0,
         ]
         node = DepalletizingMainNode(parameter_overrides=[
             Parameter(name, value=value) for name, value in values.items()
@@ -290,11 +290,11 @@ def configure_oriented_placement(node):
     """Use explicit simulation poses and rotate at a separate raised waypoint."""
     values = {
         'pick_x': 200.0, 'pick_y': 0.0, 'pick_z': 50.0, 'pick_r': 15.0,
-        'place_x': 250.0, 'place_y': 100.0, 'place_z': 50.0, 'place_r': -60.0,
+        'place_x': 180.0, 'place_y': 100.0, 'place_z': 50.0, 'place_r': -60.0,
         'transport_waypoints': [
             200.0, 0.0, 150.0, 15.0,    # Raise before changing orientation.
             200.0, 0.0, 150.0, -60.0,   # Align at fixed x/y/z.
-            250.0, 100.0, 150.0, -60.0, # Transport already aligned.
+            180.0, 100.0, 150.0, -60.0, # Transport already aligned.
         ],
     }
     results = node.set_parameters([
@@ -308,11 +308,11 @@ def configure_oriented_placement(node):
         ('move', (200.0, 0.0, 100.0, 15.0), 2),
         ('move', (200.0, 0.0, 150.0, 15.0), 2),
         ('move', (200.0, 0.0, 150.0, -60.0), 2),
-        ('move', (250.0, 100.0, 150.0, -60.0), 2),
-        ('move', (250.0, 100.0, 100.0, -60.0), 1),
-        ('move', (250.0, 100.0, 50.0, -60.0), 2),
+        ('move', (180.0, 100.0, 150.0, -60.0), 2),
+        ('move', (180.0, 100.0, 100.0, -60.0), 1),
+        ('move', (180.0, 100.0, 50.0, -60.0), 2),
         ('gripper', 'open'),
-        ('move', (250.0, 100.0, 100.0, -60.0), 2),
+        ('move', (180.0, 100.0, 100.0, -60.0), 2),
     ]
 
 
@@ -334,7 +334,7 @@ def test_m3_oriented_placement_two_complete_cycles(ros_dry_run):
         wait_for(lambda: not node._workflow_running and not node.robot.is_busy)
         assert node.workflow.status == 'completed'
         assert server.observed_commands == expected * (cycle + 1)
-        assert server.current_pose == pytest.approx([250.0, 100.0, 100.0, -60.0])
+        assert server.current_pose == pytest.approx([180.0, 100.0, 100.0, -60.0])
         assert gripper.requests == [
             ('close', values['keep_compressor_running']),
             ('open', values['keep_compressor_running']),
