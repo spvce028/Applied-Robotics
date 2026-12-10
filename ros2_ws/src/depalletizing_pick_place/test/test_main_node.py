@@ -30,7 +30,7 @@ def make_test_parameters():
         'pick_y': 0.0,
         'pick_z': 50.0,
         'pick_r': 0.0,
-        'place_x': 250.0,
+        'place_x': 180.0,
         'place_y': 100.0,
         'place_z': 50.0,
         'place_r': 0.0,
@@ -251,7 +251,7 @@ def test_start_service_runs_async_workflow(fail_pick):
         if not fail_pick:
             assert [(p.x, p.y, p.z) for p in node.robot.movements] == [
                 (200, 0, 100), (200, 0, 50), (200, 0, 100),
-                (250, 100, 100), (250, 100, 50), (250, 100, 100),
+                (180, 100, 100), (180, 100, 50), (180, 100, 100),
             ]
     finally:
         executor.shutdown()
@@ -716,7 +716,7 @@ def test_manual_pick_place_execution(manual_node, action, outcome):
         executor.spin_once(timeout_sec=0.01)
     assert not node._workflow_running
 
-    x, y = (200.0, 0.0) if action == 'pick' else (250.0, 100.0)
+    x, y = (200.0, 0.0) if action == 'pick' else (180.0, 100.0)
     if outcome == 'success':
         assert [(p.x, p.y, p.z, p.r, motion) for p, motion, _ in movements] == [
             (x, y, 115.0, 0.0, 1),
@@ -908,7 +908,7 @@ def test_invalid_transport_prevents_driver_creation(values):
     'manual_node',
     [{'transport_waypoints': [
         210.0, 20.0, 150.0, 0.0,
-        240.0, 80.0, 150.0, 15.0,
+        180.0, 80.0, 150.0, 15.0,
     ]}],
     indirect=True,
 )
@@ -982,10 +982,10 @@ def test_full_workflow_transport(manual_node, outcome):
     if outcome == 'success':
         assert node.workflow.status == 'completed'
         assert [(p.x, p.y, p.z, p.r, motion) for p, motion, _ in movements[4:]] == [
-            (240.0, 80.0, 150.0, 15.0, 2),
-            (250.0, 100.0, 115.0, 0.0, 1),
-            (250.0, 100.0, 50.0, 0.0, 2),
-            (250.0, 100.0, 115.0, 0.0, 2),
+            (180.0, 80.0, 150.0, 15.0, 2),
+            (180.0, 100.0, 115.0, 0.0, 1),
+            (180.0, 100.0, 50.0, 0.0, 2),
+            (180.0, 100.0, 115.0, 0.0, 2),
         ]
         assert events == [
             'move', 'move', 'close', 'move', 'move',
@@ -999,6 +999,20 @@ def test_full_workflow_transport(manual_node, outcome):
         )
         gripper.deactivate_tool.assert_not_called()
         assert node.pick_place.holding_object
+
+
+@pytest.mark.parametrize('manual_node', [{'place_x': 250.0}], indirect=True)
+def test_unreachable_route_is_rejected_before_any_movement(manual_node):
+    """The approach above (250, 100) is out of reach, so nothing moves."""
+    node, client_node, executor, robot, _ = manual_node
+    assert call_trigger(client_node, executor, '/confirm_homing').success
+
+    reply = call_trigger(client_node, executor, '/start_depalletizing')
+
+    assert not reply.success
+    assert 'out of reach' in reply.message
+    robot.move_to.assert_not_called()
+    assert not node._workflow_running
 
 
 @pytest.mark.parametrize('manual_node', [{'transport_waypoints': []}], indirect=True)
