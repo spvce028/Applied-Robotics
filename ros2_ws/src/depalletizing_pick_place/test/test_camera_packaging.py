@@ -19,7 +19,7 @@ def test_camera_entry_points():
     scripts = ast.literal_eval(entry_points)['console_scripts']
     names = [entry.split('=', 1)[0].strip() for entry in scripts]
     assert len(names) == len(set(names)), 'Duplicate console_scripts names'
-    assert {'simulated_camera', 'camera_visualization'} <= set(names)
+    assert {'simulated_camera', 'camera_visualization', 'scene_visualization'} <= set(names)
     for entry in scripts:
         target = entry.split('=', 1)[1].strip()
         module_name, function_name = target.split(':')

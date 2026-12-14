@@ -44,6 +44,15 @@ Visualization Manager:
       Durability Policy: Volatile
       History Policy: Keep Last
       Depth: 10
+  - Class: rviz_default_plugins/MarkerArray
+    Name: Scene
+    Enabled: true
+    Topic:
+      Value: /scene_markers
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+      History Policy: Keep Last
+      Depth: 10
   Views:
     Current:
       Class: rviz_default_plugins/Orbit

@@ -66,6 +66,10 @@ def launch_m4(context):
                     context) == 'true',
             }],
         ),
+        Node(
+            package='depalletizing_pick_place', executable='scene_visualization', output='screen',
+            parameters=[{'scene_file': path}],
+        ),
     ]
 
 

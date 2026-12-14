@@ -162,7 +162,7 @@ def test_installed_m4_files_and_shared_startup_configuration(m4_graph):
     graph.wait(lambda: graph.messages and graph.markers)
     expected_nodes = {'depalletizing_main_node', 'fake_ptp_action_server',
                       'fake_gripper_service', 'simulated_camera', 'camera_visualization',
-                      'base_link_static_tf'}
+                      'scene_visualization', 'base_link_static_tf'}
     graph.wait(lambda: expected_nodes <= set(graph.node.get_node_names()))
     values = graph.parameters('depalletizing_main_node', [
         'place_x', 'place_y', 'place_z', 'place_r', 'slot_yaw',
