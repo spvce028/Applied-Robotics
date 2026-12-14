@@ -84,8 +84,12 @@ python3 -m depalletizing_pick_place.tools.m4_acceptance \
 
 This creates seeded scenes, config hashes, a manifest and an empty results CSV;
 it executes no trials and never overwrites a session. Cases include ten runs
-with three IDs each, rejection cases, angles and source loss. C8 must supply the
-blocked J4 fixture: absolute yaw alone is insufficient (`r = J1 + J4`).
+with three IDs each, rejection cases, angles and source loss. The J4 rejection
+and valid control share the same position: J1=-100°, r=70° gives J4=170°;
+r=40° gives J4=140°. Absolute yaw alone is insufficient (`r = J1 + J4`).
+The saved `reachability_preflight` checks use the configured approach/clearance
+and the existing planner/C8 checker. Infeasible scored scenes are refused before
+creating results. Preflight never marks an acceptance trial as passed.
 
 For acceptance, agree the proposed 27/30 criterion and yaw tolerance; use a clean
 revision, rebuilt image and saved configs. Run each scene through the live source.
@@ -93,10 +97,12 @@ Record object outcomes, yaw/error and logs/bag/screen evidence in the CSV/manife
 keep failed attempts and retries. All rejections must precede any motion/gripper
 command. Missing evidence or blocked cases never count as passed.
 
-Still pending: A's live attachment/removal and rejection display, C's moving
-joints/route IK, and E's initial/stale detection guards. The workflow currently
-allows fixed-pick fallback and retains stale input. Fake completion alone does
-not establish object placement or full M4 acceptance.
+Static scene markers, simulated moving joints and route reachability are now
+implemented. Combined-launch tests cover joint/gripper state changes and rejection
+before movement; run them in Humble after rebuilding. Still pending: A's live
+attachment/removal and rejection display, and E's initial/stale detection guards.
+The workflow currently allows fixed-pick fallback and retains stale input.
+Fake completion alone does not establish object placement or full M4 acceptance.
 
 The main entry point for robot motion is `DobotActionRobot`, an asynchronous
 ROS 2 action client for the `dobot_msgs/action/PointToPoint` action server
