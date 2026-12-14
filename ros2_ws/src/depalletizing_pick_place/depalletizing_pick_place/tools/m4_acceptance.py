@@ -12,6 +12,9 @@ import random
 
 import yaml
 
+from depalletizing_interfaces.models import RobotPose
+from depalletizing_interfaces.placement import plan_placement
+from depalletizing_interfaces.reachability import check_pick_and_place, inverse_kinematics
 from depalletizing_pick_place.camera.camera_geometry import is_point_visible
 from depalletizing_pick_place.camera.camera_scene import parse_camera_scene
 from depalletizing_pick_place.integration.scene_config import (
@@ -26,6 +29,28 @@ RESULT_FIELDS = (
     'orientation_error_deg', 'evidence', 'notes',
 )
 SUCCESS_DEPENDENCIES = ['A3', 'A7', 'C6', 'C8', 'E12', 'E13', 'F14']
+
+
+def preflight_scene(scene, motion_parameters):
+    """Check generated routes with the existing planner and C8 reachability checker."""
+    values = dict(motion_parameters)
+    values.update(scene_parameters(scene))
+    position = RobotPose(*(values[f'place_{axis}'] for axis in 'xyzr'))
+    results = []
+    for part in parse_camera_scene(scene).parts:
+        pick = RobotPose(part.x, part.y, part.z, part.yaw)
+        result, target, route = plan_placement(
+            part, pick, position, values['slot_yaw'], values['slot_length'],
+            values['slot_width'], values['approach_height'],
+            clearance=values.get('transport_clearance', 50.0),
+            gripper_max_opening=values['gripper_max_opening'])
+        if result.success:
+            result = check_pick_and_place(pick, target, route, values['approach_height'])
+        angles = inverse_kinematics(pick.x, pick.y, pick.z, pick.r)
+        results.append(dict(id=part.id, success=result.success, message=result.message,
+                            error_code=result.error_code,
+                            pick_j4_deg=None if angles is None else angles.j4))
+    return results
 
 
 def _random_parts(scene, rng, tags):
@@ -120,11 +145,23 @@ def build_cases(scene, seed=73):
     add('source_loss', deepcopy(single),
         'After stopping fresh snapshots, a new start is rejected without motion',
         ['B4', 'E12', 'F14'], group='source')
-    cases.append(dict(
-        case_id='joint_limit_rejection', scene=None, group='rejection',
-        expected='Verified route with no admissible IK branch rejected before first goal',
-        requires=['C8', 'D10', 'F14'],
-        blocker='C8 must supply a verified route fixture; absolute yaw alone is insufficient'))
+    # At J1=-100 degrees these part headings are already in (-90, 90].
+    # r=70 gives J4=170 (invalid); r=40 gives J4=140 (valid control).
+    # Move the camera/pallet too, so both objects remain visible/on the pallet.
+    x, y = 200.0 * math.cos(math.radians(-100)), 200.0 * math.sin(math.radians(-100))
+    for name, yaw, j4, expected in (
+        ('joint_limit_rejection', 70.0, 170.0,
+         'J4 exceeds its limit at the pick; reject before any movement or gripper command'),
+        ('joint_limit_control', 40.0, 140.0,
+         'Same position with valid J4; complete route passes reachability preflight'),
+    ):
+        data = deepcopy(single)
+        for section in ('pallet', 'camera'):
+            data[section].update(x=x, y=y)
+        data['parts'][0].update(x=x, y=y, yaw=yaw)
+        add(name, data, expected, ['C8', 'D10', 'F14'],
+            group='rejection' if name.endswith('rejection') else 'functional',
+            expected_pick_j4_deg=j4)
     return cases
 
 
@@ -135,8 +172,16 @@ def prepare_acceptance(scene_file, motion_config, output, *, revision, source_st
         raise FileExistsError(f'Refusing to overwrite an existing acceptance directory: {output}')
     scene_file, motion_config = Path(scene_file), Path(motion_config)
     scene_bytes, motion_bytes = scene_file.read_bytes(), motion_config.read_bytes()
-    load_m4_parameters(motion_config, scene_file)
+    parameters = load_m4_parameters(motion_config, scene_file)
     cases = build_cases(yaml.safe_load(scene_bytes), seed)
+    preflights = {case['case_id']: preflight_scene(case['scene'], parameters) for case in cases}
+    for case in cases:
+        if case['group'] == 'completion':
+            for result in preflights[case['case_id']]:
+                if not result['success']:
+                    raise ValueError(
+                        f'{case["case_id"]}, part {result["id"]}: '
+                        f'acceptance success scene failed preflight: {result["message"]}')
     output.mkdir(parents=True)
     (output / 'input_scene.yaml').write_bytes(scene_bytes)
     (output / 'motion.yaml').write_bytes(motion_bytes)
@@ -155,6 +200,7 @@ def prepare_acceptance(scene_file, motion_config, output, *, revision, source_st
     rows = []
     for case in cases:
         entry = {key: value for key, value in case.items() if key != 'scene'}
+        entry['reachability_preflight'] = preflights[case['case_id']]
         data = case['scene']
         entry.update(status='not_run', scene_file=None, scene_sha256=None)
         ids = ['3']
