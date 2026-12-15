@@ -48,8 +48,9 @@ def test_m3_runner_preserves_live_route_and_completes_two_cycles(isolated_dry_ru
         assert report['configuration']['transport_waypoints'] == route
         assert record_summary(report)['software_successes'] == 2
         assert record_summary(report)['physical_success_rate'] is None
-        assert gripper.requests == [('open', False), ('close', False), ('open', False),
-                                    ('close', False), ('open', False)]
+        assert gripper.requests == [('open', False)] + [
+            ('open', False), ('close', False), ('open', False),
+        ] * 2
         assert not node._workflow_running
         assert not node.robot.is_busy
         assert not node.pick_place.holding_object

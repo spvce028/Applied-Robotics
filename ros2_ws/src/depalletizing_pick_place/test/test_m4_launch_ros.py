@@ -256,9 +256,9 @@ def test_launched_workflow_uses_camera_picks_and_scene_drop_pose(m4_graph):
                for pose in graph.feedback)
     log = graph.log.read_text()
     assert log.count('close (mode=success)') == 2
-    assert log.count('open (mode=success)') == 2
-    graph.wait(lambda: len(graph.gripper_states) == 4)
-    assert graph.gripper_states == ['closed', 'opened', 'closed', 'opened']
+    assert log.count('open (mode=success)') == 4
+    graph.wait(lambda: len(graph.gripper_states) == 6)
+    assert graph.gripper_states == ['opened', 'closed', 'opened'] * 2
     assert graph.node.count_publishers('/joint_states') == 1
     assert all(tuple(message.name) == JOINT_NAMES for message in graph.joints)
     assert all(len(message.position) == len(JOINT_NAMES)
@@ -271,7 +271,7 @@ def test_launched_workflow_uses_camera_picks_and_scene_drop_pose(m4_graph):
         width = round(message.position[4], 6)
         if not widths or widths[-1] != width:
             widths.append(width)
-    assert widths == pytest.approx([0.0, GRIPPER_OPEN_M, 0.0, GRIPPER_OPEN_M])
+    assert widths == pytest.approx([0.0, GRIPPER_OPEN_M, 0.0, GRIPPER_OPEN_M, 0.0, GRIPPER_OPEN_M])
     assert graph.process.poll() is None
 
 
@@ -322,7 +322,7 @@ def test_valid_j4_control_runs_at_the_rejection_cases_same_position(m4_graph):
                for pose in graph.feedback)
     log = graph.log.read_text()
     assert log.count('close (mode=success)') == 1
-    assert log.count('open (mode=success)') == 1
+    assert log.count('open (mode=success)') == 2
     assert 'Operation failed:' not in log
 
 

@@ -194,7 +194,7 @@ class PickPlace:
     def pick_object(self, pose: RobotPose) -> Future:
         """Pick an object from the given pose.
 
-        Travel to the approach pose with MOVJ. Descend and lift with MOVL.
+        Open at the MOVJ approach pose, then descend and lift with MOVL.
         """
         if self.holding_object:
             return self._completed_future(self._failed_result(
@@ -205,6 +205,7 @@ class PickPlace:
         approach_pose = self._approach_pose(pose)
         steps = [
             ("approach", self._move(approach_pose, MOVJ)),
+            ("prepare_gripper", self.gripper.deactivate_tool),
             ("descend", self._move(pose, MOVL)),
             ("grasp", self.gripper.activate_tool),
             ("lift", self._move(approach_pose, MOVL)),

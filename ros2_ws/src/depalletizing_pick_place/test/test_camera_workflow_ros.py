@@ -172,6 +172,7 @@ def test_camera_poses_drive_two_real_pick_place_cycles(camera_workflow):
     assert not graph.main.pick_place.holding_object
     assert not graph.gripper.is_closed
     assert graph.gripper.requests == [
+        ('open', graph.values['keep_compressor_running']),
         ('close', graph.values['keep_compressor_running']),
         ('open', graph.values['keep_compressor_running']),
     ] * 2

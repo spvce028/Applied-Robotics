@@ -11,8 +11,8 @@ depalletizing_main_node:
     place_z: 1.0
     place_r: -5.4
 
-    velocity_ratio: 0.2
-    acceleration_ratio: 0.2
+    velocity_ratio: 0.40
+    acceleration_ratio: 0.3
     movement_timeout: 30.0
     approach_height: 50.0
 

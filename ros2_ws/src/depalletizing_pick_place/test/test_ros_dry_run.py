@@ -179,6 +179,7 @@ def test_two_complete_runs_with_real_clients(ros_dry_run):
             assert not node.robot.is_busy
             assert not node.pick_place.holding_object
             assert gripper.requests == [
+                ('open', values['keep_compressor_running']),
                 ('close', values['keep_compressor_running']),
                 ('open', values['keep_compressor_running']),
             ] * (run + 1)
@@ -229,14 +230,15 @@ def test_official_gripper_timeout_recovery(ros_dry_run):
 
 
 def test_official_gripper_rejection_stops_pick(ros_dry_run):
-    """A real fake-service failure stops the workflow before transport/place."""
-    node, _, gripper, call, _ = ros_dry_run
+    """A real fake-service failure during preparation stops the pick before descending."""
+    node, server, gripper, call, _ = ros_dry_run
     gripper.set_parameters([Parameter('mode', value='fail')])
     assert call('/confirm_homing').success
     assert call('/start_depalletizing').success
     wait_for(lambda: not node._workflow_running)
     assert node.workflow.status == 'failed'
-    assert gripper.requests == [('close', False)]
+    assert gripper.requests == [('open', False)]
+    assert len(server.observed_commands) == 1
     assert not node.pick_place.holding_object
     assert node.gripper._pending is None
     assert node.gripper._timer is None
@@ -303,6 +305,7 @@ def configure_oriented_placement(node):
     assert all(result.successful for result in results)
     return [
         ('move', (200.0, 0.0, 100.0, 15.0), 1),
+        ('gripper', 'open'),
         ('move', (200.0, 0.0, 50.0, 15.0), 2),
         ('gripper', 'close'),
         ('move', (200.0, 0.0, 100.0, 15.0), 2),
@@ -336,6 +339,7 @@ def test_m3_oriented_placement_two_complete_cycles(ros_dry_run):
         assert server.observed_commands == expected * (cycle + 1)
         assert server.current_pose == pytest.approx([180.0, 100.0, 100.0, -60.0])
         assert gripper.requests == [
+            ('open', values['keep_compressor_running']),
             ('close', values['keep_compressor_running']),
             ('open', values['keep_compressor_running']),
         ] * (cycle + 1)
@@ -361,8 +365,11 @@ def test_m3_cancel_during_alignment_prevents_placement(ros_dry_run):
     # Wait for terminal action handling, not merely cancellation acknowledgement.
     wait_for(lambda: not node._workflow_running and not node.robot.is_busy)
     assert node.workflow.status == 'cancelled'
-    assert server.observed_commands == expected[:6]
-    assert gripper.requests == [('close', values['keep_compressor_running'])]
+    assert server.observed_commands == expected[:7]
+    assert gripper.requests == [
+        ('open', values['keep_compressor_running']),
+        ('close', values['keep_compressor_running']),
+    ]
     assert gripper.is_closed
     assert node.pick_place.holding_object
     assert node._cancel_requested.is_set()

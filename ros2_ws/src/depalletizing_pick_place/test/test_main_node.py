@@ -725,7 +725,7 @@ def test_manual_pick_place_execution(manual_node, action, outcome):
         ]
         if action == 'pick':
             gripper.activate_tool.assert_called_once_with()
-            gripper.deactivate_tool.assert_not_called()
+            gripper.deactivate_tool.assert_called_once_with()
             assert node.pick_place.holding_object
         else:
             gripper.deactivate_tool.assert_called_once_with()
@@ -951,7 +951,7 @@ def test_full_workflow_transport(manual_node, outcome):
                 assert node.workflow.status == 'transporting'
                 assert node.pick_place.holding_object
                 assert gripper.activate_tool.call_count == 1
-                gripper.deactivate_tool.assert_not_called()
+                gripper.deactivate_tool.assert_called_once_with()
                 if outcome == 'cancel':
                     assert call_trigger(
                         client_node, executor, '/cancel_depalletizing',
@@ -988,7 +988,7 @@ def test_full_workflow_transport(manual_node, outcome):
             (180.0, 100.0, 115.0, 0.0, 2),
         ]
         assert events == [
-            'move', 'move', 'close', 'move', 'move',
+            'move', 'open', 'move', 'close', 'move', 'move',
             'move', 'move', 'move', 'open', 'move',
         ]
         assert not node.pick_place.holding_object
@@ -997,7 +997,7 @@ def test_full_workflow_transport(manual_node, outcome):
         assert node.workflow.status == (
             'cancelled' if outcome == 'cancel' else 'failed'
         )
-        gripper.deactivate_tool.assert_not_called()
+        gripper.deactivate_tool.assert_called_once_with()
         assert node.pick_place.holding_object
 
 

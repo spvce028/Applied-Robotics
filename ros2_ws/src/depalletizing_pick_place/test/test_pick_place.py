@@ -53,9 +53,10 @@ class FailOnNthRobot(MockRobot):
 
 
 def test_pick_object_success_sequence():
-    """Pick follows approach, grasp, gripper, then lift."""
+    """Open a previously closed gripper at the approach before descending."""
     robot = MockRobot()
-    gripper = MockGripper()
+    gripper = RecordingGripper()
+    gripper.is_active = True
     pick_place = PickPlace(robot, gripper)
     pose = make_pose()
     approach = approach_of(pose)
@@ -63,6 +64,7 @@ def test_pick_object_success_sequence():
     result = pick_place.pick_object(pose).result()
 
     assert result.success is True
+    assert gripper.commands == ["open", "close"]
     assert gripper.is_active is True
     assert robot.movement_history == [approach, pose, approach]
 
@@ -114,8 +116,8 @@ def test_pick_stops_when_grasp_move_fails():
     assert gripper.is_active is False
 
 
-def test_pick_stops_when_gripper_fails():
-    """Do not lift after a gripper activation failure."""
+def test_pick_stops_when_opening_gripper_fails():
+    """Do not descend after the preparation command fails."""
     robot = MockRobot()
     gripper = MockGripper()
     gripper.should_fail = True
@@ -127,7 +129,7 @@ def test_pick_stops_when_gripper_fails():
     assert result.success is False
     assert result.error_code == "GRIPPER_FAILED"
     assert gripper.is_active is False
-    assert robot.movement_history == [approach_of(pose), pose]
+    assert robot.movement_history == [approach_of(pose)]
 
 
 def test_pick_stops_when_lift_fails():
@@ -239,6 +241,8 @@ def test_pick_waits_for_async_gripper_before_lift():
     workflow = pick_place.pick_object(pose)
 
     assert workflow.done() is False
+    assert robot.movement_history == [approach_of(pose)]
+    gripper.pending.set_result(OperationResult(success=True, message="opened"))
     assert robot.movement_history == [approach_of(pose), pose]
     gripper.pending.set_result(OperationResult(success=True, message="closed"))
 
@@ -254,6 +258,7 @@ def test_pick_does_not_lift_when_async_gripper_fails():
     pose = make_pose()
 
     workflow = pick_place.pick_object(pose)
+    gripper.pending.set_result(OperationResult(success=True, message="opened"))
     gripper.pending.set_result(
         OperationResult(
             success=False,
@@ -376,6 +381,10 @@ def test_async_robot_and_gripper_follow_pick_order():
     assert gripper.pending is None
 
     robot.pending.set_result(OperationResult(success=True))
+    assert robot.calls == [approach]
+    assert gripper.pending is not None
+    assert not gripper.pending.done()
+    gripper.pending.set_result(OperationResult(success=True))
     assert robot.calls == [approach, pose]
 
     robot.pending.set_result(OperationResult(success=True))
@@ -494,6 +503,7 @@ def test_cancel_after_grasp_keeps_the_object_held():
 
     workflow = pick_place.pick_object(pose)
     robot.pending.set_result(OperationResult(success=True))
+    gripper.pending.set_result(OperationResult(success=True, message="opened"))
     robot.pending.set_result(OperationResult(success=True))
     assert robot.calls == [approach, pose]
 

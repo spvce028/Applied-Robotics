@@ -121,7 +121,7 @@ def validated_plan(values):
     if any(p[3] != place[3] for p in route[alignment:]):
         raise ValueError('All waypoints after alignment must retain the place orientation')
     return [
-        ('MOVJ approach pick', above_pick), ('MOVL lower', pick),
+        ('MOVJ approach pick', above_pick), ('gripper open', None), ('MOVL lower', pick),
         ('gripper close', None), ('MOVL lift', above_pick),
         *[(f'MOVL transport {i + 1}', p) for i, p in enumerate(route)],
         ('MOVJ approach place', above_place), ('MOVL lower', place),
