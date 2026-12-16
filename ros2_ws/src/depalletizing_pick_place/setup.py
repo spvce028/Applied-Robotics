@@ -45,6 +45,8 @@ setup(
             'depalletizing_pick_place.simulation.fake_gripper_service:main',
             'm2_lab_test = depalletizing_pick_place.tools.m2_lab_test:main',
             'm3_lab_test = depalletizing_pick_place.tools.m3_lab_test:main',
+            'calibrate_homography = '
+            'depalletizing_pick_place.tools.calibrate_homography:main',
             'simulated_camera = depalletizing_pick_place.camera.simulated_camera:main',
             'camera_visualization = depalletizing_pick_place.visualization.camera_visualization:main',
             'scene_visualization = depalletizing_pick_place.visualization.scene_visualization:main',
